@@ -1,0 +1,144 @@
+/*
+ * 《애프터 데빌포스 II》 1998년 클래식 군사 워게임 디자인 토큰
+ * - 철강 슬레이트 + 황동 베벨 + 쿼다/라울/코넬 진영 색채 체계
+ * - iOS Safari 100dvh, Safe Area, 터치 UX 완벽 대응
+ */
+
+:root {
+  --bg-deep: #0b111a;
+  --bg-panel: #141e2c;
+  --bg-panel-elevated: #1b2839;
+  --bg-panel-inset: #0e1621;
+
+  --brass-bright: #ecd08c;
+  --brass-mid: #c29b4d;
+  --brass-dark: #6d5324;
+
+  --steel-line: #32445b;
+  --steel-light: #4a627f;
+
+  --text-primary: #edf2f8;
+  --text-secondary: #aebbd0;
+  --text-muted: #798aa4;
+
+  --quauda: #2d68b8;
+  --quauda-soft: rgba(45, 104, 184, 0.24);
+  --raul: #b5343c;
+  --raul-soft: rgba(181, 52, 60, 0.24);
+  --cornell: #2b7a5e;
+  --cornell-soft: rgba(43, 122, 94, 0.24);
+
+  /* 원작 부대 정보 5색 행렬 프레임 컬러 */
+  --matrix-combined: #c964c4;
+  --matrix-division: #e04f4f;
+  --matrix-battalion: #4cc474;
+  --matrix-terrain: #dfb84a;
+  --matrix-formation: #4e9ae8;
+
+  --font-display: 'Cinzel', 'Noto Serif KR', serif;
+  --font-serif: 'Noto Serif KR', serif;
+  --font-sans: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* 클래식 90년대 군사 메탈릭 프레임 공통 클래스 */
+.adf-panel {
+  background: linear-gradient(180deg, var(--bg-panel-elevated) 0%, var(--bg-panel) 100%);
+  border: 1px solid var(--brass-dark);
+  box-shadow:
+    inset 0 1px 0 rgba(236, 208, 140, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    0 8px 28px rgba(0, 0, 0, 0.55);
+}
+
+.adf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #273952 0%, #172334 100%);
+  border: 1px solid var(--steel-light);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.adf-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.adf-btn-primary {
+  background: linear-gradient(180deg, #325e9e 0%, #1d3c6b 100%);
+  border-color: var(--brass-mid);
+  color: #fff8e6;
+}
+
+.adf-btn-danger {
+  background: linear-gradient(180deg, #9c2d35 0%, #661c22 100%);
+  border-color: #d9757c;
+  color: #fff2f2;
+}
+
+.adf-btn-gold {
+  background: linear-gradient(180deg, #a67f34 0%, #6d501b 100%);
+  border-color: var(--brass-bright);
+  color: #fff9eb;
+}
+
+.adf-btn-active {
+  border-color: var(--brass-bright);
+  background: linear-gradient(180deg, #3d5c85 0%, #243b59 100%);
+  box-shadow: inset 0 0 0 1px rgba(236, 208, 140, 0.45);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

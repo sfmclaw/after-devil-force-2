@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1320"/>
+      <stop offset="48%" stop-color="#1b2d45"/>
+      <stop offset="76%" stop-color="#3c4b5e"/>
+      <stop offset="100%" stop-color="#141922"/>
+    </linearGradient>
+    <radialGradient id="sunset" cx="56%" cy="56%" r="44%">
+      <stop offset="0%" stop-color="#d88f4c" stop-opacity="0.58"/>
+      <stop offset="42%" stop-color="#8b3b36" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#141d2b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="snowRidge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#607690"/>
+      <stop offset="100%" stop-color="#192434"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#202a38"/>
+      <stop offset="100%" stop-color="#0c1119"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="680" fill="url(#sky)"/>
+  <rect width="1200" height="680" fill="url(#sunset)"/>
+
+  <!-- 90년대 OVA풍 구름 띠 -->
+  <g opacity="0.22" fill="#e8cfa8">
+    <ellipse cx="670" cy="310" rx="340" ry="26"/>
+    <ellipse cx="480" cy="260" rx="220" ry="16"/>
+    <ellipse cx="860" cy="230" rx="180" ry="14"/>
+  </g>
+
+  <!-- 원경 북방 설산맥 (아대륙 훠리스) -->
+  <polygon points="0,430 140,260 280,350 430,210 590,340 760,190 930,310 1090,220 1200,320 1200,480 0,480" fill="url(#snowRidge)" opacity="0.88"/>
+  <polygon points="430,210 475,270 430,260 400,290" fill="#a8bed6" opacity="0.45"/>
+  <polygon points="760,190 810,255 765,245 725,278" fill="#c4d6e8" opacity="0.42"/>
+
+  <!-- 중경 벨츠성 요새 실루엣 -->
+  <g fill="#121a26" stroke="#2c3e54" stroke-width="1.5">
+    <polygon points="0,470 210,385 450,420 680,375 940,415 1200,365 1200,520 0,520"/>
+    <!-- 성채 탑 & 성벽 -->
+    <rect x="615" y="290" width="130" height="100"/>
+    <rect x="605" y="272" width="26" height="118"/>
+    <rect x="729" y="272" width="26" height="118"/>
+    <rect x="664" y="246" width="32" height="144"/>
+    <polygon points="664,246 680,224 696,246"/>
+    <rect x="642" y="284" width="10" height="12" fill="#e59a4a" opacity="0.7"/>
+    <rect x="676" y="264" width="8" height="14" fill="#f3b664" opacity="0.8"/>
+    <rect x="708" y="284" width="10" height="12" fill="#e59a4a" opacity="0.7"/>
+  </g>
+
+  <!-- 전경 대지 -->
+  <polygon points="0,470 1200,450 1200,680 0,680" fill="url(#ground)"/>
+
+  <!-- 원거리 일제사격 화약 연기와 포화 섬광 -->
+  <g opacity="0.55">
+    <circle cx="380" cy="462" r="24" fill="#e0d6c6" opacity="0.25"/>
+    <circle cx="430" cy="458" r="30" fill="#d8cfbf" opacity="0.22"/>
+    <circle cx="485" cy="460" r="22" fill="#e0d6c6" opacity="0.24"/>
+    <circle cx="395" cy="464" r="5" fill="#ffd984"/>
+    <circle cx="445" cy="460" r="6" fill="#ffbe5c"/>
+    <circle cx="492" cy="462" r="5" fill="#ffd984"/>
+  </g>
+
+  <!-- 좌측 쿼다 전열보병 & 군기 실루엣 -->
+  <g fill="#0c121b">
+    <line x1="175" y1="330" x2="175" y2="540" stroke="#c8a45a" stroke-width="3"/>
+    <path d="M177 334 C220 342 252 326 286 346 L278 394 C244 382 214 396 177 386 Z" fill="#1e4982" stroke="#d9b45e" stroke-width="2.5"/>
+    <polygon points="222,352 232,366 222,378 212,366" fill="#e8c36b"/>
+    <!-- 전열 병사 실루엣 -->
+    <g transform="translate(80,480)">
+      <circle cx="24" cy="18" r="10"/><rect x="16" y="28" width="16" height="44"/><line x1="30" y1="38" x2="66" y2="26" stroke="#8596aa" stroke-width="3"/>
+      <circle cx="72" cy="22" r="10"/><rect x="64" y="32" width="16" height="44"/><line x1="78" y1="42" x2="114" y2="30" stroke="#8596aa" stroke-width="3"/>
+      <circle cx="122" cy="26" r="10"/><rect x="114" y="36" width="16" height="44"/><line x1="128" y1="46" x2="164" y2="34" stroke="#8596aa" stroke-width="3"/>
+      <circle cx="174" cy="30" r="10"/><rect x="166" y="40" width="16" height="44"/><line x1="180" y1="50" x2="216" y2="38" stroke="#8596aa" stroke-width="3"/>
+    </g>
+  </g>
+
+  <!-- 우측 라울·코넬 원정군 군기 실루엣 -->
+  <g>
+    <line x1="1015" y1="340" x2="1015" y2="535" stroke="#b89852" stroke-width="3"/>
+    <path d="M1013 344 C972 350 946 336 914 352 L922 396 C954 386 980 398 1013 390 Z" fill="#7c202a" stroke="#d9b45e" stroke-width="2.2"/>
+    <line x1="1078" y1="365" x2="1078" y2="545" stroke="#b89852" stroke-width="2.5"/>
+    <path d="M1076 368 C1042 374 1018 362 992 376 L998 412 C1026 404 1050 414 1076 406 Z" fill="#1e5744" stroke="#d9b45e" stroke-width="2"/>
+  </g>
+
+  <!-- 날리는 눈발 입자 -->
+  <g fill="#eef4fa" opacity="0.55">
+    <circle cx="130" cy="110" r="2"/><circle cx="290" cy="160" r="1.5"/><circle cx="470" cy="95" r="2.2"/>
+    <circle cx="640" cy="145" r="1.8"/><circle cx="840" cy="120" r="2"/><circle cx="1020" cy="175" r="1.7"/>
+    <circle cx="210" cy="240" r="1.6"/><circle cx="540" cy="215" r="2"/><circle cx="910" cy="260" r="2.2"/>
+    <circle cx="350" cy="340" r="1.5"/><circle cx="770" cy="310" r="1.8"/><circle cx="1110" cy="295" r="2"/>
+  </g>
+</svg>

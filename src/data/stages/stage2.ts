@@ -1,0 +1,271 @@
+import type { StageDefinition } from '../../engine/types';
+import { createBattalion, line, parseTerrainGrid } from './helpers';
+
+/**
+ * 제2장: 은빛 설원의 화룡
+ * - 동방 대국 코넬 제국의 설원 보급로를 리시너의 용기병(18AP·척탄 5회)과 카리우트 제3기병사단이 기습!
+ * - 원작 2장 '화룡의 강림' 오마주 + 쿼다군 설원 AP -1 우위 극대화
+ */
+const MAP_ROWS = [
+  'SSSSFFFF..SSSFSS',
+  'SS..SSFF..SS.RDS',
+  'S..RRSSSS.SS.R.S',
+  '..RR..SS..S.RR.S',
+  '.RR..FFSS...R..S',
+  '.R..FF.SSSS.RR.S',
+  'RR....SSSSS..RDS',
+  'S..FF..SS..FFR.S',
+  'S..SSS.RRS..FR.S',
+  'SS.SS..DRR...R.S',
+  'SSS..SSSSRR.RDS.',
+  'SSSS...SSSS...SS',
+];
+
+export const STAGE_2: StageDefinition = {
+  id: 2,
+  chapterLabel: '제2장',
+  title: '은빛 설원의 화룡',
+  subtitle: '코넬 동부 보급선 유격전',
+  dateText: '월명력 217년 늦봄',
+  locationText: '동부 국경 · 루벨 설원 협로',
+  weather: 'snow',
+  width: 16,
+  height: 12,
+  grid: parseTerrainGrid(MAP_ROWS),
+  briefingSummary:
+    '라울과의 전쟁으로 피폐해진 쿼다의 빈틈을 노려 동방의 대국 코넬 제국이 동부 설원에 보급 거점 4곳을 구축했다. 전면전을 피하고 코넬 본대의 발을 묶기 위해, 리시너의 장갑척탄기병지대(용기병)와 카리우트의 제3사단 기병 선발대가 은밀히 설원으로 침투한다.',
+  tacticalHint:
+    '① 북방국 쿼다군은 [설원] 타일에서 적군보다 이동 AP가 1 덜 소모됩니다.\n② 아군 부대가 [병참기지(황금 텐트)] 타일에 진입하면 즉시 폭파됩니다. 모든 적과 정면승부할 필요 없이 기동 유격으로 4곳을 격파하세요.\n③ 리시너 용기병의 [척탄 돌격(5회)]은 반격 불가·초고화력이며, 코넬 마도병은 카리우트 기병으로 충전 전에 급습하면 일격에 처치할 수 있습니다.',
+  victory: {
+    type: 'destroy_depots',
+    description: '설원 내 코넬군 병참기지 4곳 전부 습격·파괴',
+    requiredDepotCount: 4,
+  },
+  defeat: {
+    description: '리시너 용기병 또는 카리우트 직영대대 괴멸, 또는 20턴 초과',
+    turnLimit: 20,
+    protectUnitIds: ['s2_q_risina', 's2_q_kariut'],
+  },
+  initialUnits: [
+    // === 쿼다군 유격대 ===
+    createBattalion({
+      id: 's2_q_risina',
+      name: '장갑척탄기병지대',
+      commanderId: 'risina',
+      faction: 'quauda',
+      divisionId: 'q_dragoon',
+      divisionName: '쿼다 용기병지대',
+      isDivisionHQ: true,
+      unitClass: 'dragoon',
+      x: 1,
+      y: 5,
+      facing: 'E',
+      troops: 1000,
+      morale: 115,
+      maxMorale: 115,
+    }),
+    createBattalion({
+      id: 's2_q_kariut',
+      name: '제3사단 직영기병대대',
+      commanderId: 'kariut',
+      faction: 'quauda',
+      divisionId: 'q_div3',
+      divisionName: '쿼다 제3사단',
+      isDivisionHQ: true,
+      unitClass: 'cavalry',
+      x: 2,
+      y: 3,
+      facing: 'E',
+      troops: 780,
+    }),
+    createBattalion({
+      id: 's2_q_kref',
+      name: '제3사단 좌익기병대대',
+      commanderId: 'officer_quauda',
+      commanderName: '크레프 바턴',
+      faction: 'quauda',
+      divisionId: 'q_div3',
+      divisionName: '쿼다 제3사단',
+      divisionLeaderId: 'kariut',
+      unitClass: 'cavalry',
+      x: 1,
+      y: 3,
+      facing: 'E',
+      troops: 650,
+    }),
+    createBattalion({
+      id: 's2_q_brim',
+      name: '제3사단 우익기병대대',
+      commanderId: 'officer_quauda',
+      commanderName: '브림 초이서',
+      faction: 'quauda',
+      divisionId: 'q_div3',
+      divisionName: '쿼다 제3사단',
+      divisionLeaderId: 'kariut',
+      unitClass: 'cavalry',
+      x: 2,
+      y: 6,
+      facing: 'E',
+      troops: 650,
+    }),
+
+    // === 코넬 제국 동부 선견 수비대 ===
+    createBattalion({
+      id: 's2_c_hq',
+      name: '코넬 동부선견 지휘대대',
+      commanderId: 'officer_cornell',
+      commanderName: '제르만 대령',
+      faction: 'cornell',
+      divisionId: 'c_van',
+      divisionName: '코넬 동부선견대',
+      isDivisionHQ: true,
+      unitClass: 'heavy_infantry',
+      x: 11,
+      y: 5,
+      facing: 'W',
+      troops: 950,
+      aiBehavior: 'advance',
+      aggroRange: 5,
+    }),
+    createBattalion({
+      id: 's2_c_inf1',
+      name: '코넬 제1수비보병',
+      commanderId: 'officer_cornell',
+      commanderName: '바실리 소령',
+      faction: 'cornell',
+      divisionId: 'c_van',
+      divisionName: '코넬 동부선견대',
+      unitClass: 'infantry',
+      x: 7,
+      y: 8,
+      facing: 'W',
+      troops: 750,
+      aiBehavior: 'guard',
+      aggroRange: 4,
+    }),
+    createBattalion({
+      id: 's2_c_inf2',
+      name: '코넬 제2수비보병',
+      commanderId: 'officer_cornell',
+      commanderName: '칼리스 소령',
+      faction: 'cornell',
+      divisionId: 'c_van',
+      divisionName: '코넬 동부선견대',
+      unitClass: 'infantry',
+      x: 12,
+      y: 2,
+      facing: 'W',
+      troops: 750,
+      aiBehavior: 'guard',
+      aggroRange: 4,
+    }),
+    createBattalion({
+      id: 's2_c_inf3',
+      name: '코넬 제3수비보병',
+      commanderId: 'officer_cornell',
+      commanderName: '테오도르 대위',
+      faction: 'cornell',
+      divisionId: 'c_van',
+      divisionName: '코넬 동부선견대',
+      unitClass: 'infantry',
+      x: 12,
+      y: 9,
+      facing: 'W',
+      troops: 750,
+      aiBehavior: 'guard',
+      aggroRange: 4,
+    }),
+    createBattalion({
+      id: 's2_c_cav1',
+      name: '코넬 순찰기병 제1대대',
+      commanderId: 'officer_cornell',
+      commanderName: '라울프 소령',
+      faction: 'cornell',
+      divisionId: 'c_van',
+      divisionName: '코넬 동부선견대',
+      unitClass: 'cavalry',
+      x: 8,
+      y: 3,
+      facing: 'W',
+      troops: 800,
+      aiBehavior: 'advance',
+      aggroRange: 5,
+    }),
+    createBattalion({
+      id: 's2_c_mage1',
+      name: '코넬 특무마도 제1분대',
+      commanderId: 'officer_cornell',
+      commanderName: '마도장교 이그니스',
+      faction: 'cornell',
+      divisionId: 'c_van',
+      divisionName: '코넬 동부선견대',
+      unitClass: 'mage',
+      x: 11,
+      y: 7,
+      facing: 'W',
+      troops: 25,
+      aiBehavior: 'guard',
+      aggroRange: 6,
+    }),
+    createBattalion({
+      id: 's2_c_hvy2',
+      name: '코넬 철갑수비대대',
+      commanderId: 'officer_cornell',
+      commanderName: '돌프 소령',
+      faction: 'cornell',
+      divisionId: 'c_van',
+      divisionName: '코넬 동부선견대',
+      unitClass: 'heavy_infantry',
+      x: 13,
+      y: 6,
+      facing: 'W',
+      troops: 850,
+      aiBehavior: 'guard',
+      aggroRange: 3,
+    }),
+  ],
+  openingDialogue: [
+    line(
+      'kariut',
+      '저 아래 설원 협로에 코넬 제국의 녹색 군기와 보급 텐트 4곳이 확인되었습니다. 게르다 씨의 첩보가 정확했군요.'
+    ),
+    line(
+      'risina',
+      '제국군도 이 깊은 눈밭에서 우리 쿼다군만큼 빠르게 기동하지는 못할 겁니다. 선왕 폐하께서 남겨주신 용기병의 진가를 보여드릴 차례군요.'
+    ),
+    line(
+      'kariut',
+      '주의하세요, 리시너. 남동쪽 수비대 사이에 코넬 특무마도병이 섞여 있습니다. 놈들이 마력을 충전하기 전에 내 기병대로 단숨에 목을 베겠습니다.'
+    ),
+    line(
+      'risina',
+      '알겠습니다, 카리우트 사단장님. 남쪽 거점부터 불꽃을 지르고 동쪽 보급선으로 파고들겠습니다. 모두, 척탄 장전—출격합니다!'
+    ),
+  ],
+  victoryDialogue: [
+    line(
+      'risina',
+      '병참 거점 4곳 모두 완전히 불태웠습니다. 이로써 코넬 본대는 당분간 동부 산맥을 넘지 못할 겁니다.'
+    ),
+    line(
+      'kariut',
+      '잠깐… 불탄 천막 사이에서 회수한 암호 문서를 보세요. "월명력 216년 병기공장 폭파 협조자—쿼다 구군부 잔당"이라고 적혀 있습니다…!'
+    ),
+    line(
+      'risina',
+      '뭐라고요?! 선왕 시시스 폐하의 서거가 라울 단독 공작이 아니라, 코넬 특무마도단과 얽혀 있었다는 말씀이십니까…?!'
+    ),
+    line(
+      'gerda',
+      '(급전) 두 사람, 당장 본진으로 귀환하세요! 남서쪽 철교 방면으로 라울 제5군단과 시블 참모가 대군을 이끌고 재침공해 왔습니다!'
+    ),
+  ],
+  defeatDialogue: [
+    line(
+      'kariut',
+      '눈보라 속에서 포위망을 뚫지 못했군요… 병참선을 끊지 못하면 쿼다는 동서 양면에서 짓눌리고 맙니다.'
+    ),
+  ],
+  reinforcements: [],
+  specialEncounters: [],
+};

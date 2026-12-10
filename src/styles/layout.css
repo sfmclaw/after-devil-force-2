@@ -1,0 +1,805 @@
+/* ============================================================================
+ * 타이틀 화면
+ * ============================================================================ */
+.title-screen {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(18px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  background: linear-gradient(
+    180deg,
+    rgba(10, 16, 25, 0.72) 0%,
+    rgba(10, 16, 25, 0.42) 45%,
+    rgba(9, 14, 22, 0.92) 100%
+  );
+  background-size: cover;
+  background-position: center;
+  overflow-y: auto;
+}
+
+.title-header {
+  text-align: center;
+  margin-top: 12px;
+}
+
+.title-eyebrow {
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  letter-spacing: 0.24em;
+  color: var(--brass-bright);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.title-main {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.65rem, 5.2vw, 2.7rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #f7f0dc;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.85);
+}
+
+.title-sub {
+  margin: 6px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(0.95rem, 3vw, 1.25rem);
+  color: var(--brass-bright);
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+.title-cast-strip {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin: 16px auto 12px;
+  width: 100%;
+  max-width: 390px;
+}
+
+.title-cast-card {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 1.5px solid var(--brass-mid);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-panel);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+.title-cast-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.title-menu-box {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 16px;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title-stage-picker {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.stage-pill {
+  min-height: 40px;
+  border-radius: 4px;
+  border: 1px solid var(--steel-light);
+  background: var(--bg-panel-inset);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.stage-pill.cleared {
+  border-color: var(--brass-mid);
+  color: var(--brass-bright);
+}
+
+.title-footer {
+  text-align: center;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 12px;
+}
+
+/* ============================================================================
+ * 전장 메인 셸 (모바일 세로 / 가로·데스크톱 양방향 반응형)
+ * ============================================================================ */
+.battle-shell {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-deep);
+  overflow: hidden;
+}
+
+.battle-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(6px + var(--safe-top)) calc(10px + var(--safe-right)) 6px
+    calc(10px + var(--safe-left));
+  background: linear-gradient(180deg, #1b283a 0%, #111a26 100%);
+  border-bottom: 1px solid var(--brass-dark);
+  z-index: 20;
+}
+
+.topbar-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar-stage {
+  font-family: var(--font-serif);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+}
+
+.phase-chip {
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 700;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+.phase-chip.player {
+  background: var(--quauda);
+  color: #ffffff;
+}
+
+.phase-chip.enemy {
+  background: var(--raul);
+  color: #ffffff;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.icon-btn {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: #1b2a3d;
+  border: 1px solid var(--steel-light);
+  color: var(--text-primary);
+}
+
+.icon-btn.active {
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+.battle-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.map-viewport {
+  flex: 1 1 auto;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #0a1019;
+}
+
+.map-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* 캔버스 위 플로팅 줌·시점 컨트롤 (우측 상단) */
+.map-zoom-controls {
+  position: absolute;
+  top: 10px;
+  right: calc(10px + var(--safe-right));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 12;
+}
+
+.zoom-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+  background: rgba(16, 25, 38, 0.88);
+  border: 1px solid var(--steel-light);
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* 좌측 상단 지형/목표 미니 상태 배지 */
+.map-objective-pill {
+  position: absolute;
+  top: 10px;
+  left: calc(10px + var(--safe-left));
+  max-width: calc(100% - 70px);
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: rgba(13, 20, 30, 0.86);
+  border: 1px solid var(--brass-dark);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  z-index: 12;
+  pointer-events: none;
+}
+
+.map-objective-pill strong {
+  color: var(--brass-bright);
+}
+
+/* 2단계 확정 탭 프리뷰 바 (캔버스 하단 바로 위) */
+.pending-confirm-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  z-index: 16;
+}
+
+.pending-info {
+  font-size: 0.78rem;
+  line-height: 1.38;
+  min-width: 0;
+}
+
+.pending-info strong {
+  color: var(--brass-bright);
+}
+
+.pending-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+ * 하단 엄지 커맨드 도크 (세로) / 우측 사이드바 (가로·데스크톱)
+ * ============================================================================ */
+.command-dock {
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #182536 0%, #0f1722 100%);
+  border-top: 1.5px solid var(--brass-dark);
+  padding: 8px calc(10px + var(--safe-right)) calc(8px + var(--safe-bottom))
+    calc(10px + var(--safe-left));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  z-index: 20;
+}
+
+.unit-summary-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.unit-mini-portrait {
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+  border: 1.5px solid var(--brass-mid);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--bg-panel-inset);
+}
+
+.unit-mini-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.unit-summary-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.unit-summary-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-tag {
+  font-size: 0.66rem;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+.aura-tag.in {
+  background: rgba(224, 60, 60, 0.25);
+  border: 1px solid #f5d442;
+  color: #ffe27a;
+}
+
+.aura-tag.out {
+  background: rgba(58, 124, 232, 0.2);
+  border: 1px solid #8cb7f5;
+  color: #c8deff;
+}
+
+.unit-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.unit-stat-row b {
+  color: var(--text-primary);
+}
+
+.command-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.cmd-btn {
+  min-height: 42px;
+  padding: 4px 4px;
+  border-radius: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  background: linear-gradient(180deg, #25364c 0%, #162231 100%);
+  border: 1px solid var(--steel-light);
+}
+
+.cmd-btn small {
+  font-size: 0.63rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.cmd-btn.active {
+  border-color: var(--brass-bright);
+  background: linear-gradient(180deg, #3c5b82 0%, #243b59 100%);
+}
+
+.cmd-btn.turn-end {
+  background: linear-gradient(180deg, #8c6a2a 0%, #5c4317 100%);
+  border-color: var(--brass-bright);
+  color: #fff8e3;
+}
+
+/* 서브 선택 스트립 (진형 5종 / 방향 4종) */
+.sub-selector-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.sub-selector-strip.four-col {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.sub-pill {
+  min-height: 36px;
+  border-radius: 4px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-light);
+  color: var(--text-primary);
+}
+
+.sub-pill.selected {
+  border-color: var(--brass-bright);
+  background: rgba(194, 155, 77, 0.22);
+  color: var(--brass-bright);
+}
+
+/* 데스크톱 & 모바일 가로 모드: 우측 전술 사이드 패널 레이아웃 */
+@media (min-width: 820px) and (min-height: 360px) {
+  .battle-workspace {
+    flex-direction: row;
+  }
+
+  .command-dock {
+    width: 340px;
+    border-top: none;
+    border-left: 1.5px solid var(--brass-dark);
+    padding: 12px calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) 12px;
+    overflow-y: auto;
+  }
+
+  .command-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ============================================================================
+ * 페이즈 전환 배너 (원작 QUAUDA PHASE / ENEMY PHASE 오마주)
+ * ============================================================================ */
+.phase-banner-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 60;
+}
+
+.phase-banner-box {
+  width: 100%;
+  padding: 18px 20px;
+  text-align: center;
+  border-top: 2px solid var(--brass-bright);
+  border-bottom: 2px solid var(--brass-bright);
+  background: linear-gradient(
+    90deg,
+    rgba(10, 16, 25, 0.2) 0%,
+    rgba(17, 30, 48, 0.94) 22%,
+    rgba(17, 30, 48, 0.94) 78%,
+    rgba(10, 16, 25, 0.2) 100%
+  );
+  animation: bannerPop 1.45s ease forwards;
+}
+
+.phase-banner-box.enemy {
+  background: linear-gradient(
+    90deg,
+    rgba(24, 10, 14, 0.2) 0%,
+    rgba(72, 20, 26, 0.94) 22%,
+    rgba(72, 20, 26, 0.94) 78%,
+    rgba(24, 10, 14, 0.2) 100%
+  );
+}
+
+.phase-banner-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 5vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--brass-bright);
+}
+
+.phase-banner-sub {
+  margin-top: 4px;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+}
+
+@keyframes bannerPop {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+  18% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  80% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(0.85);
+  }
+}
+
+/* ============================================================================
+ * 이벤트 회화 모달 (90년대 군사 판타지 비주얼 노벨 스타일)
+ * ============================================================================ */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 10, 16, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right))
+    calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  z-index: 50;
+}
+
+.dialogue-backdrop {
+  align-items: flex-end;
+  background: linear-gradient(180deg, rgba(6, 10, 16, 0.45) 0%, rgba(6, 10, 16, 0.86) 100%);
+}
+
+.dialogue-card {
+  width: 100%;
+  max-width: 680px;
+  border-radius: 6px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dialogue-header {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.dialogue-portrait {
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 2px solid var(--brass-mid);
+  overflow: hidden;
+  background: var(--bg-panel-inset);
+}
+
+.dialogue-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dialogue-speaker-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.dialogue-speaker-name {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--brass-bright);
+}
+
+.dialogue-speaker-title {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.dialogue-text {
+  margin: 0;
+  font-size: 0.93rem;
+  line-height: 1.62;
+  color: var(--text-primary);
+  min-height: 62px;
+}
+
+.dialogue-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--steel-line);
+  padding-top: 8px;
+}
+
+/* ============================================================================
+ * 원작 5색 2×3 행렬 부대 정보 모달 & 브리핑 & 전술 교범
+ * ============================================================================ */
+.sheet-modal {
+  width: 100%;
+  max-width: 640px;
+  max-height: 88dvh;
+  border-radius: 6px;
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--brass-dark);
+  padding-bottom: 8px;
+}
+
+.sheet-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  color: var(--brass-bright);
+}
+
+.matrix-grid-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.matrix-card {
+  background: var(--bg-panel-inset);
+  border-radius: 5px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--steel-line);
+}
+
+.matrix-card.combined { border-color: var(--matrix-combined); }
+.matrix-card.division { border-color: var(--matrix-division); }
+.matrix-card.battalion { border-color: var(--matrix-battalion); }
+.matrix-card.terrain { border-color: var(--matrix-terrain); }
+.matrix-card.formation { border-color: var(--matrix-formation); }
+
+.matrix-card-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.matrix-table th {
+  color: var(--text-muted);
+  font-weight: 500;
+  padding: 2px 4px;
+}
+
+.matrix-table td {
+  padding: 3px 4px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 전투 컷씬 모달 */
+.cutscene-card {
+  width: 100%;
+  max-width: 720px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.cutscene-hud {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  background: #101824;
+  border-bottom: 1px solid var(--brass-dark);
+}
+
+.cutscene-side {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cutscene-side.right {
+  text-align: right;
+}
+
+.cutscene-canvas {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: block;
+  background: #0b111a;
+}
+
+.cutscene-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #101824;
+  border-top: 1px solid var(--steel-line);
+  font-size: 0.8rem;
+}
+
+/* 미니맵 모달 */
+.minimap-canvas {
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 4 / 3;
+  margin: 0 auto;
+  display: block;
+  border: 1.5px solid var(--brass-mid);
+  border-radius: 4px;
+  background: #0b111a;
+}
+
+.log-box {
+  max-height: 110px;
+  overflow-y: auto;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+  border-radius: 4px;
+  padding: 6px 8px;
+  line-height: 1.48;
+}
+
+.ending-panel {
+  max-width: 600px;
+  margin: auto;
+  padding: 24px 20px;
+  border-radius: 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

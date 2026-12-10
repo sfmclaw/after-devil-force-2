@@ -1,0 +1,19 @@
+{
+  "name": "애프터 데빌포스 II ~철의 요람과 북방의 검~",
+  "short_name": "애프터 데빌포스 II",
+  "description": "애프터 데빌포스: 미치광이 왕의 후계자 가상 후속편 모바일 웹 전술 워게임",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d131d",
+  "theme_color": "#101824",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
