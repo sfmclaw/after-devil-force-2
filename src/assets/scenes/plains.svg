@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="pl_sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#101a2b"/><stop offset="52%" stop-color="#354d6e"/><stop offset="82%" stop-color="#c98d59"/><stop offset="100%" stop-color="#1e242e"/></linearGradient>
+      </defs>
+      <rect width="960" height="540" fill="url(#pl_sky)"/>
+      <polygon points="0,335 200,255 440,305 680,235 960,295 960,380 0,380" fill="#2c3a4d"/>
+      <polygon points="0,345 960,340 960,540 0,540" fill="#242e3b"/>
+      <!-- 삼국 군기 실루엣 -->
+      <line x1="210" y1="260" x2="210" y2="395" stroke="#d4b05c" stroke-width="3"/>
+      <polygon points="212,262 282,276 212,298" fill="#8f242e"/>
+      <line x1="480" y1="242" x2="480" y2="395" stroke="#ecd08c" stroke-width="3.5"/>
+      <polygon points="482,245 562,262 482,286" fill="#22559c"/>
+      <line x1="750" y1="260" x2="750" y2="395" stroke="#d4b05c" stroke-width="3"/>
+      <polygon points="748,262 678,276 748,298" fill="#1e634c"/>
+    </svg>

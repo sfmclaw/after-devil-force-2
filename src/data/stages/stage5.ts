@@ -3,9 +3,8 @@ import { createBattalion, line, parseTerrainGrid } from './helpers';
 
 /**
  * 제5장(최종장): 철의 요람, 북방의 맹주
- * - 라울 북방 총군단(네유프 위다이·시블·컨러트)과 코넬 동부 원정 본대(아르카스 장군)가
- *   동시에 몰려드는 절체절명의 삼국 회전!
- * - 쿼다 전군(1~4사단 + 게르다 마도단 + 4턴 리시너 용기병·라듀스 근위대 극적 측면 증원) 총출동!
+ * - 라울 북방 총군단(네유프 위다이·시블·바이르·컨러트) vs 코넬 동부 원정 본대(아르카스 원수) vs 쿼다 전군
+ * - 4턴 리시너 용기병·라듀스 근위대 극적 측면 증원 + 완전 자주 독립 에필로그!
  */
 const MAP_ROWS = [
   'SSSS..SSFFSS...SSS',
@@ -31,20 +30,23 @@ export const STAGE_5: StageDefinition = {
   subtitle: '라울·코넬 국경 대평원 삼국 회전',
   dateText: '월명력 217년 초겨울',
   locationText: '콰이러스 남동부 · 아크로디아 관문 대평원',
+  mapPin: { x: 432, y: 372 },
+  defaultScene: 'plains',
+  parTurns: 14,
   weather: 'snow',
   width: 18,
   height: 14,
   grid: parseTerrainGrid(MAP_ROWS),
   briefingSummary:
-    '서쪽 도로에서는 라울의 명장 네유프 위다이 총군단장이, 북쪽 설원에서는 코넬 제국 동부원정군 아르카스 장군이 동시에 쿼다 국경 대평원으로 진격해 왔다. 쿼다 왕국 전 사단이 총집결한 최후의 결전. 제4턴에는 우회 기동 중인 리시너 용기병대와 라듀스 근위대가 적의 배후를 찌르기 위해 합류한다. 두 대국의 사령 대대를 모두 격파하거나 적 13개 대대를 분쇄해 쿼다의 완전 자주 독립을 쟁취하라!',
+    '서쪽 도로에서는 라울의 명장 네유프 위다이 총군단장과 바이르·컨러트가, 북쪽 설원에서는 코넬 제국 동부원정군 아르카스 원수가 동시에 쿼다 국경 대평원으로 진격해 왔다. 쿼다 왕국 전 사단이 총집결한 운명의 최종 결전. 제4턴에는 북서쪽 고갯길을 우회한 리시너 용기병대와 라듀스 근위대가 적의 배후에 출현한다. 두 대국의 총사령 대대를 모두 격파하거나 적 11개 대대를 분쇄해 쿼다의 완전 자주 독립을 쟁취하라!',
   tacticalHint:
     '① 북쪽 설원의 코넬군은 쿼다군보다 설원 이동이 느립니다. 카리우트 제3사단과 류더스 제1사단으로 설원 북측을 선제 제압하세요.\n② 서쪽 도로의 라울 총군단은 크랩스 제4사단 중보병과 카시스 제2사단, 게르다 마도단으로 숲과 도로를 끼고 요격 사격으로 맞이하세요.\n③ 제4턴 북서쪽에 등장하는 리시너(용기병)와 라듀스(근위대)로 적 마도병과 총사령 대대의 후방을 강타하면 전세를 단숨에 뒤집을 수 있습니다.',
   victory: {
     type: 'kill_targets_or_count',
     description:
-      '라울 총사령(네유프) & 코넬 원정 사령(아르카스) 모두 격파, 또는 적 13개 대대 격멸',
+      '라울 총사령(네유프) & 코넬 원정 사령(아르카스) 모두 격파, 또는 적 11개 대대 격멸',
     targetUnitIds: ['s5_r_neyuf', 's5_c_arkas'],
-    requiredKills: 13,
+    requiredKills: 11,
   },
   defeat: {
     description: '최후 방위 거점(16, 11) 돌파 또는 쿼다군 각 사단 직영대대 괴멸',
@@ -53,7 +55,7 @@ export const STAGE_5: StageDefinition = {
     protectAllDivisionHQ: true,
   },
   initialUnits: [
-    // === 쿼다 제1사단 (류더스) - 북부 설원 대응 ===
+    // === 쿼다 제1사단 (류더스) ===
     createBattalion({
       id: 's5_q_ryudas',
       name: '제1사단 직영대대',
@@ -100,10 +102,10 @@ export const STAGE_5: StageDefinition = {
       y: 6,
       facing: 'N',
       formation: 'column',
-      troops: 700,
+      troops: 720,
     }),
 
-    // === 쿼다 제2사단 (카시스 국왕) - 중앙 본진 ===
+    // === 쿼다 제2사단 (카시스 국왕) ===
     createBattalion({
       id: 's5_q_cassis',
       name: '제2사단 직영대대',
@@ -116,7 +118,7 @@ export const STAGE_5: StageDefinition = {
       x: 13,
       y: 9,
       facing: 'W',
-      troops: 900,
+      troops: 920,
       morale: 125,
       maxMorale: 125,
     }),
@@ -133,10 +135,10 @@ export const STAGE_5: StageDefinition = {
       x: 11,
       y: 9,
       facing: 'W',
-      troops: 750,
+      troops: 760,
     }),
 
-    // === 쿼다 제3사단 (카리우트 기병) - 동북 기동대 ===
+    // === 쿼다 제3사단 (카리우트 기병 + 리리나) ===
     createBattalion({
       id: 's5_q_kariut',
       name: '제3사단 직영기병대대',
@@ -149,7 +151,7 @@ export const STAGE_5: StageDefinition = {
       x: 14,
       y: 4,
       facing: 'N',
-      troops: 820,
+      troops: 840,
     }),
     createBattalion({
       id: 's5_q_kref',
@@ -164,10 +166,24 @@ export const STAGE_5: StageDefinition = {
       x: 15,
       y: 5,
       facing: 'N',
+      troops: 720,
+    }),
+    createBattalion({
+      id: 's5_q_lirina',
+      name: '제3사단 좌익보병대대',
+      commanderId: 'lirina',
+      faction: 'quauda',
+      divisionId: 'q_div3',
+      divisionName: '쿼다 제3사단',
+      divisionLeaderId: 'kariut',
+      unitClass: 'infantry',
+      x: 14,
+      y: 6,
+      facing: 'N',
       troops: 700,
     }),
 
-    // === 쿼다 제4사단 (크랩스) - 서부 도로 방어 ===
+    // === 쿼다 제4사단 (크랩스) ===
     createBattalion({
       id: 's5_q_krebs',
       name: '제4사단 직영중보병',
@@ -181,7 +197,7 @@ export const STAGE_5: StageDefinition = {
       y: 9,
       facing: 'W',
       formation: 'square',
-      troops: 900,
+      troops: 920,
       morale: 115,
       maxMorale: 115,
     }),
@@ -199,7 +215,7 @@ export const STAGE_5: StageDefinition = {
       y: 8,
       facing: 'W',
       formation: 'column',
-      troops: 750,
+      troops: 780,
     }),
 
     // === 쿼다 마도단 (게르다) ===
@@ -232,7 +248,7 @@ export const STAGE_5: StageDefinition = {
       y: 6,
       facing: 'E',
       formation: 'square',
-      troops: 1150,
+      troops: 1120,
       morale: 120,
       maxMorale: 120,
       aiBehavior: 'advance',
@@ -240,10 +256,9 @@ export const STAGE_5: StageDefinition = {
       isObjectiveTarget: true,
     }),
     createBattalion({
-      id: 's5_r_hvy1',
-      name: '라울 제1사단 중보병',
-      commanderId: 'officer_raul',
-      commanderName: '바이르 뷰이크',
+      id: 's5_r_byle',
+      name: '라울 제1사단 바이르 대대',
+      commanderId: 'byle',
       faction: 'raul',
       divisionId: 'r_main',
       divisionName: '라울 북방 총군단',
@@ -253,7 +268,7 @@ export const STAGE_5: StageDefinition = {
       y: 6,
       facing: 'E',
       formation: 'column',
-      troops: 1050,
+      troops: 1020,
       aiBehavior: 'engaged',
       aggroRange: 6,
     }),
@@ -270,7 +285,7 @@ export const STAGE_5: StageDefinition = {
       x: 5,
       y: 8,
       facing: 'E',
-      troops: 900,
+      troops: 880,
       aiBehavior: 'engaged',
       aggroRange: 6,
     }),
@@ -287,7 +302,7 @@ export const STAGE_5: StageDefinition = {
       x: 4,
       y: 9,
       facing: 'E',
-      troops: 880,
+      troops: 860,
       aiBehavior: 'advance',
       aggroRange: 5,
     }),
@@ -303,7 +318,7 @@ export const STAGE_5: StageDefinition = {
       x: 3,
       y: 10,
       facing: 'E',
-      troops: 950,
+      troops: 920,
       aiBehavior: 'engaged',
       aggroRange: 7,
     }),
@@ -329,8 +344,7 @@ export const STAGE_5: StageDefinition = {
     createBattalion({
       id: 's5_c_arkas',
       name: '코넬 원정사령 아르카스',
-      commanderId: 'officer_cornell',
-      commanderName: '아르카스 원수',
+      commanderId: 'arkas',
       faction: 'cornell',
       divisionId: 'c_main',
       divisionName: '코넬 동부 원정 본대',
@@ -340,10 +354,9 @@ export const STAGE_5: StageDefinition = {
       y: 1,
       facing: 'S',
       formation: 'square',
-      troops: 1100,
+      troops: 1080,
       morale: 115,
       maxMorale: 115,
-      battalionStats: { meleeAtk: 1.24, fireAtk: 1.12, meleeDef: 1.22, fireDef: 1.18 },
       aiBehavior: 'advance',
       aggroRange: 6,
       isObjectiveTarget: true,
@@ -356,12 +369,13 @@ export const STAGE_5: StageDefinition = {
       faction: 'cornell',
       divisionId: 'c_main',
       divisionName: '코넬 동부 원정 본대',
+      divisionLeaderId: 'arkas',
       unitClass: 'heavy_infantry',
       x: 10,
       y: 2,
       facing: 'S',
       formation: 'column',
-      troops: 950,
+      troops: 940,
       aiBehavior: 'engaged',
       aggroRange: 6,
     }),
@@ -373,11 +387,12 @@ export const STAGE_5: StageDefinition = {
       faction: 'cornell',
       divisionId: 'c_main',
       divisionName: '코넬 동부 원정 본대',
+      divisionLeaderId: 'arkas',
       unitClass: 'infantry',
       x: 12,
       y: 2,
       facing: 'S',
-      troops: 880,
+      troops: 860,
       aiBehavior: 'engaged',
       aggroRange: 6,
     }),
@@ -389,11 +404,12 @@ export const STAGE_5: StageDefinition = {
       faction: 'cornell',
       divisionId: 'c_main',
       divisionName: '코넬 동부 원정 본대',
+      divisionLeaderId: 'arkas',
       unitClass: 'cavalry',
       x: 14,
       y: 1,
       facing: 'S',
-      troops: 900,
+      troops: 880,
       aiBehavior: 'engaged',
       aggroRange: 7,
     }),
@@ -405,11 +421,12 @@ export const STAGE_5: StageDefinition = {
       faction: 'cornell',
       divisionId: 'c_main',
       divisionName: '코넬 동부 원정 본대',
+      divisionLeaderId: 'arkas',
       unitClass: 'infantry',
       x: 8,
       y: 2,
       facing: 'S',
-      troops: 850,
+      troops: 840,
       aiBehavior: 'advance',
       aggroRange: 5,
     }),
@@ -421,6 +438,7 @@ export const STAGE_5: StageDefinition = {
       faction: 'cornell',
       divisionId: 'c_main',
       divisionName: '코넬 동부 원정 본대',
+      divisionLeaderId: 'arkas',
       unitClass: 'mage',
       x: 9,
       y: 1,
@@ -433,59 +451,115 @@ export const STAGE_5: StageDefinition = {
   openingDialogue: [
     line(
       'neyuf',
-      '…참으로 기이한 인연이군. 서쪽에선 우리 라울이, 북쪽에선 천년 숙적 코넬이 동시에 이 작은 산악 왕국 앞에서 검을 뽑게 되다니.'
+      '…참으로 기이한 인연이군. 서쪽에선 우리 라울이, 북쪽에선 천년 숙적 코넬이 동시에 이 작은 산악 왕국 앞에서 군기를 펼치게 되다니.',
+      { scene: 'plains', side: 'right' }
     ),
     line(
       'sible',
-      '네유프 군단장님, 코넬이 쿼다를 삼키기 전에 우리가 먼저 콰이러스의 관문을 장악해야 합니다! 전군, 도로를 따라 진격하십시오!'
+      '네유프 군단장님, 코넬 원정군이 콰이러스의 관문을 장악하면 서방 전체가 위태롭습니다! 지금 즉시 전군을 도로로 투입해 쿼다 방위선을 돌파해야 합니다!',
+      { scene: 'plains', side: 'right' }
+    ),
+    line(
+      'arkas',
+      '라울의 명장 네유프 위다이인가… 발더스의 공작은 실패했지만, 결과적으로 훠리스의 관문을 제국 손에 쥘 기회가 왔군. 동부 원정 본대, 설원을 넘어 남하하라!',
+      { scene: 'plains', side: 'right', emphasis: 'dramatic' }
     ),
     line(
       'cassis',
-      '두 거대 제국의 깃발이 동시에 지평선을 뒤덮었군요… 하지만 두렵지 않습니다. 여기 모인 동료들이 바로 아버지께서 남기신 쿼다의 검이니까요.'
+      '서쪽의 진홍 깃발과 북쪽의 암녹 깃발이 동시에 새벽 지평선을 뒤덮었군요… 하지만 이상하게도, 이제는 조금도 두렵지 않습니다.',
+      { scene: 'plains', side: 'left' }
+    ),
+    line(
+      'ryudas',
+      '당연하지, 폐하! 여기 선 1사단부터 4사단, 마도단까지—모두가 죽을 고비를 함께 넘긴 쿼다 최강의 전우들이니까!',
+      { scene: 'plains', side: 'left' }
+    ),
+    line(
+      'kariut',
+      '북쪽 설원은 우리 쿼다군의 텃밭입니다. 제3사단과 1사단이 코넬의 선봉을 눈밭에 묶어두는 동안, 제2·4사단이 서쪽 도로의 라울군을 저지하겠습니다.',
+      { scene: 'plains', side: 'left' }
     ),
     line(
       'esk',
-      '잘 들어라, 전원. 우리가 양국을 전부 멸망시킬 필요는 없어. 라울의 네유프 직영대와 코넬의 아르카스 원정 사령—저 두 깃발만 이 평원에 꺾어 놓으면, 두 대국은 서로를 경계하며 물러날 수밖에 없다!'
+      '기억해라, 전원. 두 제국을 전멸시킬 필요는 없다. 라울의 네유프 직영대와 코넬의 아르카스 원정 사령—저 두 깃발만 이 평원에 꺾어 놓으면, 두 대국은 서로를 경계하며 물러날 수밖에 없어! 제4턴까지 버티면 북서쪽 고갯길에서 리시너와 라듀스가 적의 옆구리를 찢어줄 거다. 자—아대륙 훠리스의 역사를 새로 쓰자!!',
+      { scene: 'plains', side: 'left', emphasis: 'dramatic' }
     ),
-    line(
-      'esk',
-      '제4턴까지 버티면 북서쪽 우회로로 보낸 리시너와 라듀스가 적의 옆구리를 찢어줄 거다. 자, 아대륙 훠리스의 역사를 새로 쓰자!'
-    ),
+  ],
+  turnEvents: [
+    {
+      id: 's5_turn7_turning',
+      turn: 7,
+      lines: [
+        line(
+          'neyuf',
+          '북쪽 코넬 원정군도 쿼다군의 맹공에 흔들리고 있군… 에스크 건블레이드, 처음부터 우리 양국을 이 대평원에 묶어두고 각개격파할 셈이었나!',
+          { scene: 'plains', side: 'right' }
+        ),
+        line(
+          'esk',
+          '지금이야, 카시스! 두 제국의 전열이 모두 흐트러졌다. 남은 화력을 총사령 대대에 집중해 종지부를 찍어라!',
+          { scene: 'plains', side: 'left', emphasis: 'dramatic' }
+        ),
+      ],
+    },
   ],
   victoryDialogue: [
     line(
       'neyuf',
-      '…믿을 수 없는 전술이로군. 미치광이 왕 시시스가 남긴 후계자와 참모는, 선왕보다도 훨씬 무서운 존재로 성장했어. 전군 퇴각—쿼다와의 불평등 조약은 오늘부로 종식된 것이나 다름없다.'
+      '…완벽한 패배로군. 미치광이 왕 시시스가 남긴 후계자와 참모는, 선왕보다도 훨씬 강인하고 현명한 지도자로 성장했어. 전군 퇴각—라울 국왕 폐하께 쿼다와의 불평등 조약 폐기와 대등한 강화 조약을 건의하겠다.',
+      { scene: 'plains', side: 'right', emphasis: 'dramatic' }
     ),
     line(
       'sible',
-      '군단장님…! 에스크 건블레이드… 네 녀석에게 또다시 패배하다니…!'
+      '군단장님…! 에스크 건블레이드… 네 녀석의 판 위에서 또다시 춤을 추고 말았구나… 하지만 언젠가, 반드시 다시 겨루자!',
+      { scene: 'plains', side: 'right' }
+    ),
+    line(
+      'arkas',
+      '북방의 산악 소국이 2000년 제국과 라울을 동시에 물러서게 만들다니… 참으로 두려운 ‘철의 요람’이로군. 원정 본대, 산맥 너머로 철수한다!',
+      { scene: 'plains', side: 'right' }
     ),
     line(
       'ryudas',
-      '코넬 원정 본대도 북쪽 설원 너머로 뿔뿔이 물러났다! 우리가… 우리가 양대 제국을 동시에 꺾었다고!!'
+      '코넬 원정 본대도 북쪽 설원 너머로 물러났다!! 우리가… 우리가 양대 제국을 동시에 꺾었다고!!',
+      { scene: 'plains', side: 'left', emphasis: 'dramatic' }
     ),
     line(
       'kariut',
-      '리시너와 라듀스의 측면 급습이 완벽히 들어맞았군요. 이제 어느 나라도 쿼다를 방패막이나 속국으로 부르지 못할 겁니다.'
+      '리시너와 라듀스의 측면 급습, 그리고 모두의 사단이 하나처럼 맞물린 승리였습니다. 이제 어느 나라도 쿼다를 방패막이나 속국이라 부르지 못할 겁니다.',
+      { scene: 'plains', side: 'left' }
     ),
     line(
-      'risina',
-      '카시스 폐하, 모두 무사히 돌아왔습니다. 선왕 폐하께서 꿈꾸셨던 완전한 자주 독립이 드디어 눈앞에 왔습니다.'
+      'edius',
+      '폐하, 양국 사절단으로부터 정식 휴전 및 자주 독립 승인 협정 초안이 도착했습니다! …형으로서, 그리고 재상으로서 진심으로 부끄럽고 또 자랑스럽습니다.',
+      { scene: 'palace', side: 'right' }
+    ),
+    line(
+      'partia',
+      '폐하, 정말… 정말 고생 많으셨어요! 이제는 조금 쉬셔도 되겠지요?',
+      { scene: 'palace', side: 'right' }
     ),
     line(
       'esk',
-      '흥, 운이 좋았을 뿐이야… 라고 말하고 싶지만, 이번만큼은 인정해 주지. 훌륭한 승리였다, 쿼다 국왕 카시스 9세.'
+      '흥, 또 조용히 지내고 싶다고 할 참이냐, 카시스? 어림없어. 독립국으로서 조약 비준, 광공업 재건, 국경 수비대 개편… 앞으로 해야 할 일이 산더미라고.',
+      { scene: 'palace', side: 'left' }
     ),
     line(
       'cassis',
-      '고맙습니다, 에스크. 그리고 함께 싸워준 모두에게… 미치광이 왕의 유산을 넘어, 이제부터가 진정한 우리 쿼다의 시대입니다!'
+      '하하… 1년 전 콰이러스에서 이겼을 때랑 똑같은 말을 하시는군요, 에스크. 하지만 이제는 도망치지 않겠습니다. 미치광이 왕의 유산을 넘어—지금부터가 진정한 우리 쿼다의 시대입니다!',
+      { scene: 'palace', side: 'left', emphasis: 'dramatic' }
     ),
   ],
   defeatDialogue: [
     line(
       'cassis',
-      '아아… 양대 강대국의 파도를 끝내 막아내지 못했군요… 하지만 쿼다의 불꽃은 결코 꺼지지 않습니다…'
+      '아아… 양대 강대국의 파도를 끝내 막아내지 못했군요… 하지만 쿼다의 불꽃은 결코 꺼지지 않습니다…',
+      { scene: 'plains', side: 'left', emphasis: 'dramatic' }
+    ),
+    line(
+      'esk',
+      '고개를 들게, 폐하. 아크로디아의 패배는 끝이 아니다—우리가 살아남아 다시 전열을 가다듬는 한, 북방의 검은 반드시 되살아나니까.',
+      { scene: 'plains', side: 'right' }
     ),
   ],
   reinforcements: [
@@ -495,11 +569,13 @@ export const STAGE_5: StageDefinition = {
       lines: [
         line(
           'risina',
-          '기다리셨습니다! 장갑척탄기병지대, 예정대로 북서쪽 고갯길을 우회 완료했습니다!'
+          '기다리셨습니다! 장갑척탄기병지대, 예정대로 북서쪽 고갯길을 우회 완료했습니다!',
+          { scene: 'plains', side: 'left', emphasis: 'dramatic' }
         ),
         line(
           'radus',
-          '하하! 라울과 코넬 놈들, 뒤통수가 아주 시원하게 비어 있군! 자, 화려하게 판을 뒤집어 볼까!'
+          '하하! 라울과 코넬 놈들, 뒤통수가 아주 시원하게 비어 있군! 자, 화려하게 판을 뒤집어 볼까!',
+          { scene: 'plains', side: 'left', emphasis: 'dramatic' }
         ),
       ],
       units: [
@@ -547,11 +623,13 @@ export const STAGE_5: StageDefinition = {
       lines: [
         line(
           'neyuf',
-          '어린 국왕께서 직접 전선 한가운데에 서시다니… 시시스 공의 피는 속일 수 없는 모양이군.'
+          '어린 국왕께서 직접 전선 한가운데에 서시다니… 시시스 공의 피는 속일 수 없는 모양이군. 경의를 표해 전력으로 상대해 드리겠다!',
+          { scene: 'plains', side: 'right' }
         ),
         line(
           'cassis',
-          '네유프 군단장님, 당신이 명장인 줄은 잘 압니다. 하지만 쿼다의 운명은 라울이 아니라 우리 스스로 결정하겠습니다!'
+          '네유프 군단장님, 당신이 라울 최고의 명장인 줄은 잘 압니다. 하지만 쿼다의 운명은 라울이 아니라 우리 스스로 결정하겠습니다!',
+          { scene: 'plains', side: 'left' }
         ),
       ],
     },
@@ -562,11 +640,47 @@ export const STAGE_5: StageDefinition = {
       lines: [
         line(
           'conrat',
-          '드디어 만났구나, 카리우트 웨그너! 훠리스 대륙 최고의 기병 지휘관이 누구인지 오늘 결판을 내자!'
+          '드디어 만났구나, 카리우트 웨그너! 훠리스 대륙 최고의 기병 지휘관이 누구인지 오늘 결판을 내자!',
+          { scene: 'plains', side: 'right' }
         ),
         line(
           'kariut',
-          '개인적인 명예 싸움에 어울릴 여유는 없습니다. 전술의 격차를 보여드리죠, 컨러트 사단장.'
+          '개인적인 명예 싸움에 어울릴 여유는 없습니다. 전술과 규율의 격차를 보여드리죠, 컨러트 사단장.',
+          { scene: 'plains', side: 'left' }
+        ),
+      ],
+    },
+    {
+      id: 's5_ryudas_byle',
+      commanderA: 'ryudas',
+      commanderB: 'byle',
+      lines: [
+        line(
+          'byle',
+          '쿼다 제1사단장 류더스! 콰이러스에서의 승부는 아직 끝나지 않았다! 정면으로 붙어보자!',
+          { scene: 'plains', side: 'right' }
+        ),
+        line(
+          'ryudas',
+          '좋아, 바이르! 내 1사단이 라울 최강 1사단보다 한 수 위라는 걸 오늘 확실히 새겨 주마!',
+          { scene: 'plains', side: 'left' }
+        ),
+      ],
+    },
+    {
+      id: 's5_risina_arkas',
+      commanderA: 'risina',
+      commanderB: 'arkas',
+      lines: [
+        line(
+          'arkas',
+          '설원의 보급선을 태우고 이제 내 본진 옆구리까지 찌르다니—네가 쿼다의 화룡 리시너인가!',
+          { scene: 'plains', side: 'right' }
+        ),
+        line(
+          'risina',
+          '아르카스 원수님, 2000년 제국의 자부심에는 경의를 표합니다만… 쿼다의 하늘 아래에선 물러나 주셔야겠습니다!',
+          { scene: 'plains', side: 'left' }
         ),
       ],
     },

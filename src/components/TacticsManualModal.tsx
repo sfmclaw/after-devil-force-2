@@ -115,10 +115,13 @@ export const TacticsManualModal: React.FC<TacticsManualModalProps> = ({
           </ul>
         </section>
 
-        <section style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-          <b style={{ color: 'var(--brass-bright)' }}>📱 모바일 터치 조작:</b> 한 손가락 드래그로 맵
-          이동 · 두 손가락 핀치(또는 우상단 +/-)로 확대/축소 · 타일 1차 탭으로 예상 피해/경로 미리보기
-          후 2차 탭(또는 확정 버튼)으로 실수 없이 실행!
+        <section style={{ fontSize: '0.8rem', lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+          <b style={{ color: 'var(--brass-bright)' }}>📱 전술 편의 기능 & 모바일 조작:</b>{' '}
+          상단 <b>[부대]</b>에서 전체 편제표를 열어 즉시 이동하고, <b>[위협]</b>으로 적
+          마도병(보라)·요격 사격(주황) 구역을 한눈에 확인하세요. 순수 이동 직후에는{' '}
+          <b>[↺ 이동 취소]</b>로 AP를 복원할 수 있으며, 빈 타일을 탭하면 지형 방어·이동 비용이
+          표시됩니다. 한 손가락 드래그로 지도 이동, 두 손가락 핀치로 확대/축소하며 2단계 탭으로
+          실수 없이 명령을 내립니다.
         </section>
 
         <button className="adf-btn adf-btn-primary" onClick={onClose}>

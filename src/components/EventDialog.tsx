@@ -1,37 +1,85 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getPortraitUrl } from '../data/characters';
-import type { DialogueLine } from '../engine/types';
+import { type EventSceneId, SCENE_URLS } from '../data/portraitAssets';
+import type { DialogueLine, Faction } from '../engine/types';
 
 interface EventDialogProps {
   lines: DialogueLine[];
+  defaultScene?: EventSceneId;
   onComplete: () => void;
 }
 
-export const EventDialog: React.FC<EventDialogProps> = ({ lines, onComplete }) => {
+const FACTION_NAME_COLOR: Record<Faction, string> = {
+  quauda: '#92c5ff',
+  raul: '#ff969c',
+  cornell: '#7ee6be',
+};
+
+const FACTION_LABEL: Record<Faction, string> = {
+  quauda: '쿼다 왕국',
+  raul: '라울 연합왕국',
+  cornell: '코넬 제국',
+};
+
+function resolveLineSide(line: DialogueLine): 'left' | 'right' {
+  if (line.side) return line.side;
+  return line.faction === 'quauda' ? 'left' : 'right';
+}
+
+export const EventDialog: React.FC<EventDialogProps> = ({
+  lines,
+  defaultScene = 'palace',
+  onComplete,
+}) => {
   const [index, setIndex] = useState(0);
   const [visibleChars, setVisibleChars] = useState(0);
+  const [showBacklog, setShowBacklog] = useState(false);
 
   const current = lines[index];
 
   useEffect(() => {
     setIndex(0);
     setVisibleChars(0);
+    setShowBacklog(false);
   }, [lines]);
 
   useEffect(() => {
-    if (!current) return;
+    if (!current || showBacklog) return;
     if (visibleChars >= current.text.length) return;
     const timer = window.setTimeout(() => {
       setVisibleChars((prev) => Math.min(current.text.length, prev + 2));
-    }, 22);
+    }, 20);
     return () => window.clearTimeout(timer);
-  }, [current, visibleChars]);
+  }, [current, visibleChars, showBacklog]);
+
+  // 현재 인덱스까지 등장한 좌/우 화자 및 현재 배경 계산
+  const stageVisuals = useMemo(() => {
+    let leftLine: DialogueLine | null = null;
+    let rightLine: DialogueLine | null = null;
+    let scene: EventSceneId = defaultScene;
+
+    const limit = Math.min(index, lines.length - 1);
+    for (let i = 0; i <= limit; i++) {
+      const ln = lines[i];
+      if (!ln) continue;
+      if (ln.scene) scene = ln.scene;
+      const side = resolveLineSide(ln);
+      if (side === 'left') leftLine = ln;
+      else rightLine = ln;
+    }
+
+    return { leftLine, rightLine, scene };
+  }, [lines, index, defaultScene]);
 
   if (!current) return null;
 
   const isTyping = visibleChars < current.text.length;
+  const activeSide = resolveLineSide(current);
+  const isDramatic = current.emphasis === 'dramatic';
+  const sceneUrl = SCENE_URLS[stageVisuals.scene];
 
   const handleAdvance = () => {
+    if (showBacklog) return;
     if (isTyping) {
       setVisibleChars(current.text.length);
       return;
@@ -46,64 +94,195 @@ export const EventDialog: React.FC<EventDialogProps> = ({ lines, onComplete }) =
 
   return (
     <div
-      className="modal-backdrop dialogue-backdrop"
+      className="modal-backdrop dialogue-stage-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label="이벤트 회화"
       onClick={handleAdvance}
     >
+      {/* 전장·왕궁 배경 일러스트 */}
       <div
-        className="dialogue-card adf-panel"
+        className="dialogue-scene-bg"
+        style={{ backgroundImage: `url("${sceneUrl}")` }}
+        aria-hidden="true"
+      />
+      <div className="dialogue-scene-vignette" aria-hidden="true" />
+
+      <div
+        className="dialogue-stage-container"
         onClick={(e) => {
           e.stopPropagation();
           handleAdvance();
         }}
       >
-        <div className="dialogue-header">
-          <div className="dialogue-portrait">
-            <img
-              src={getPortraitUrl(current.portraitId)}
-              alt={current.speakerName}
-            />
-          </div>
-          <div className="dialogue-speaker-meta">
-            <div className="dialogue-speaker-name">{current.speakerName}</div>
-            {current.title && (
-              <div className="dialogue-speaker-title">{current.title}</div>
+        {/* 2인 대면 초상화 스테이지 */}
+        <div className="dialogue-duel-stage">
+          <div
+            className={`duel-slot left ${
+              stageVisuals.leftLine
+                ? activeSide === 'left'
+                  ? 'active'
+                  : 'dimmed'
+                : 'empty'
+            } ${activeSide === 'left' && isDramatic ? 'dramatic' : ''}`}
+          >
+            {stageVisuals.leftLine && (
+              <>
+                <div
+                  className={`duel-portrait-frame faction-${stageVisuals.leftLine.faction}`}
+                >
+                  <img
+                    src={getPortraitUrl(stageVisuals.leftLine.portraitId)}
+                    alt={stageVisuals.leftLine.speakerName}
+                  />
+                </div>
+                <div className="duel-nameplate">
+                  <span style={{ color: FACTION_NAME_COLOR[stageVisuals.leftLine.faction] }}>
+                    {stageVisuals.leftLine.speakerName}
+                  </span>
+                </div>
+              </>
             )}
-            <p className="dialogue-text">{current.text.slice(0, visibleChars)}</p>
+          </div>
+
+          <div
+            className={`duel-slot right ${
+              stageVisuals.rightLine
+                ? activeSide === 'right'
+                  ? 'active'
+                  : 'dimmed'
+                : 'empty'
+            } ${activeSide === 'right' && isDramatic ? 'dramatic' : ''}`}
+          >
+            {stageVisuals.rightLine && (
+              <>
+                <div
+                  className={`duel-portrait-frame faction-${stageVisuals.rightLine.faction}`}
+                >
+                  <img
+                    src={getPortraitUrl(stageVisuals.rightLine.portraitId)}
+                    alt={stageVisuals.rightLine.speakerName}
+                  />
+                </div>
+                <div className="duel-nameplate">
+                  <span style={{ color: FACTION_NAME_COLOR[stageVisuals.rightLine.faction] }}>
+                    {stageVisuals.rightLine.speakerName}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="dialogue-footer">
-          <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-            {index + 1} / {lines.length} · 화면을 탭해 계속
-          </span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              id="btn-dialogue-skip"
-              className="icon-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onComplete();
-              }}
-            >
-              건너뛰기 ⏭
-            </button>
-            <button
-              id="btn-dialogue-next"
-              className="adf-btn adf-btn-primary"
-              style={{ minHeight: 36, padding: '4px 14px', fontSize: '0.8rem' }}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleAdvance();
-              }}
-            >
-              {index + 1 < lines.length ? '다음 ▶' : '완료 ✓'}
-            </button>
+        {/* 하단 클래식 대사 프레임 */}
+        <div className={`dialogue-card adf-panel ${isDramatic ? 'dramatic-card' : ''}`}>
+          <div className="dialogue-speaker-bar">
+            <div className="dialogue-speaker-ident">
+              <span
+                className="dialogue-speaker-name"
+                style={{ color: FACTION_NAME_COLOR[current.faction] }}
+              >
+                {current.speakerName}
+              </span>
+              {current.title && (
+                <span className="dialogue-speaker-title">{current.title}</span>
+              )}
+            </div>
+            <span className={`dialogue-faction-tag faction-${current.faction}`}>
+              {FACTION_LABEL[current.faction]}
+            </span>
+          </div>
+
+          <p className={`dialogue-text ${isDramatic ? 'dramatic-text' : ''}`}>
+            {current.text.slice(0, visibleChars)}
+            {!isTyping && <span className="dialogue-cursor">▼</span>}
+          </p>
+
+          <div className="dialogue-footer">
+            <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }} className="tabular">
+              {index + 1} / {lines.length} · 탭하여 진행
+            </span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                id="btn-dialogue-backlog"
+                className="icon-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowBacklog((v) => !v);
+                }}
+              >
+                로그
+              </button>
+              <button
+                id="btn-dialogue-skip"
+                className="icon-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onComplete();
+                }}
+              >
+                건너뛰기 ⏭
+              </button>
+              <button
+                id="btn-dialogue-next"
+                className="adf-btn adf-btn-primary"
+                style={{ minHeight: 36, padding: '4px 14px', fontSize: '0.8rem' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleAdvance();
+                }}
+              >
+                {index + 1 < lines.length ? '다음 ▶' : '완료 ✓'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* 대사 회상(Backlog) 오버레이 */}
+      {showBacklog && (
+        <div
+          className="backlog-overlay"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowBacklog(false);
+          }}
+        >
+          <div
+            className="sheet-modal adf-panel backlog-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sheet-header">
+              <h2 className="sheet-title">회화 기록 (대사 로그)</h2>
+              <button
+                id="btn-close-backlog"
+                className="icon-btn"
+                onClick={() => setShowBacklog(false)}
+              >
+                닫기 ✕
+              </button>
+            </div>
+            <div className="backlog-list">
+              {lines.slice(0, index + 1).map((ln, idx) => (
+                <div key={idx} className="backlog-item">
+                  <div className="backlog-thumb">
+                    <img src={getPortraitUrl(ln.portraitId)} alt={ln.speakerName} />
+                  </div>
+                  <div className="backlog-body">
+                    <div className="backlog-speaker">
+                      <span style={{ color: FACTION_NAME_COLOR[ln.faction] }}>
+                        {ln.speakerName}
+                      </span>
+                      {ln.title && <small>{ln.title}</small>}
+                    </div>
+                    <p>{ln.text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getPortraitUrl } from '../data/characters';
 import {
   FORMATION_MODIFIERS,
   getMoraleColor,
+  TERRAIN_SPECS,
 } from '../engine/constants';
 import type { CombatResult } from '../engine/types';
 import { BattleCutsceneRenderer } from '../renderer/battleCutscene';
@@ -38,8 +40,9 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
 
   useEffect(() => {
     const renderer = new BattleCutsceneRenderer(combat);
-    const totalMs = speed === 2 ? 1150 : 2200;
+    const totalMs = speed === 2 ? 1250 : 2400;
     let rafId = 0;
+    let finishTimer = 0;
     const startTs = performance.now();
 
     const loop = (now: number) => {
@@ -68,15 +71,18 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
       if (p < 1) {
         rafId = window.requestAnimationFrame(loop);
       } else {
-        window.setTimeout(onFinish, speed === 2 ? 260 : 520);
+        finishTimer = window.setTimeout(onFinish, speed === 2 ? 260 : 560);
       }
     };
 
     rafId = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (finishTimer) window.clearTimeout(finishTimer);
+    };
   }, [combat, speed, onFinish]);
 
-  const hitLerp = Math.max(0, Math.min(1, (progress - 0.42) / 0.38));
+  const hitLerp = Math.max(0, Math.min(1, (progress - 0.42) / 0.36));
   const counterLerp = Math.max(0, Math.min(1, (progress - 0.6) / 0.3));
 
   const atkTroopsNow = Math.round(
@@ -103,6 +109,12 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
         ? '#7ce3b8'
         : '#ff949a';
 
+  const showCutin = Boolean(combat.shoutText) && progress < 0.56;
+  const cutinFadeOut = progress > 0.44;
+  const terrainName = TERRAIN_SPECS[combat.terrain]?.name ?? combat.terrain;
+  const atkLoss = combat.attackerTroopsBefore - combat.attackerTroopsAfter;
+  const defLoss = combat.defenderTroopsBefore - combat.defenderTroopsAfter;
+
   return (
     <div
       className="modal-backdrop"
@@ -116,31 +128,37 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
             <div
               style={{
                 fontWeight: 700,
-                fontSize: '0.82rem',
+                fontSize: '0.8rem',
                 color: factionTextColor(combat.attackerFaction),
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
               {combat.attackerName}
             </div>
-            <div style={{ fontSize: '0.73rem' }} className="tabular">
-              병력 <b>{atkTroopsNow}</b> · 사기{' '}
+            <div style={{ fontSize: '0.7rem', whiteSpace: 'nowrap' }} className="tabular">
+              <b>{atkTroopsNow}</b> · 사기{' '}
               <b style={{ color: getMoraleColor(atkMoraleNow) }}>{atkMoraleNow}</b> ·{' '}
-              {FORMATION_MODIFIERS[combat.attackerFormation].shortName}
+              <span style={{ color: 'var(--brass-bright)' }}>
+                {FORMATION_MODIFIERS[combat.attackerFormation].shortName}
+              </span>
             </div>
           </div>
 
-          <div style={{ textAlign: 'center' }}>
+          <div style={{ textAlign: 'center', flexShrink: 0 }}>
             <div
               style={{
-                fontSize: '0.74rem',
+                fontSize: '0.72rem',
                 fontWeight: 900,
                 color: 'var(--brass-bright)',
+                whiteSpace: 'nowrap',
               }}
             >
               {combat.isOverwatch ? '⚡ 요격 사격' : ACTION_TITLES[combat.actionType]}
             </div>
-            <div style={{ fontSize: '0.68rem', color: '#ff9c9c' }}>
-              {FACING_BADGES[combat.relativeFacing]}
+            <div style={{ fontSize: '0.65rem', color: '#ff9c9c', whiteSpace: 'nowrap' }}>
+              {FACING_BADGES[combat.relativeFacing]} · {terrainName}
             </div>
           </div>
 
@@ -148,27 +166,66 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
             <div
               style={{
                 fontWeight: 700,
-                fontSize: '0.82rem',
+                fontSize: '0.8rem',
                 color: factionTextColor(combat.defenderFaction),
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
               {combat.defenderName}
             </div>
-            <div style={{ fontSize: '0.73rem' }} className="tabular">
-              {FORMATION_MODIFIERS[combat.defenderFormation].shortName} · 사기{' '}
-              <b style={{ color: getMoraleColor(defMoraleNow) }}>{defMoraleNow}</b> ·
-              병력 <b>{defTroopsNow}</b>
+            <div style={{ fontSize: '0.7rem', whiteSpace: 'nowrap' }} className="tabular">
+              <span style={{ color: 'var(--brass-bright)' }}>
+                {FORMATION_MODIFIERS[combat.defenderFormation].shortName}
+              </span>{' '}
+              · 사기{' '}
+              <b style={{ color: getMoraleColor(defMoraleNow) }}>{defMoraleNow}</b> ·{' '}
+              <b>{defTroopsNow}</b>
             </div>
           </div>
         </div>
 
-        <canvas ref={canvasRef} className="cutscene-canvas" />
+        <div className="cutscene-stage-wrap">
+          <canvas ref={canvasRef} className="cutscene-canvas" />
+
+          {/* 지휘관 돌격 컷인 대사 배너 */}
+          {showCutin && combat.shoutText && (
+            <div
+              className={`cutscene-cutin faction-${combat.attackerFaction} ${
+                cutinFadeOut ? 'fade-out' : ''
+              }`}
+            >
+              <div className="cutin-portrait">
+                <img
+                  src={getPortraitUrl(combat.attackerPortraitId)}
+                  alt={combat.attackerName}
+                />
+              </div>
+              <div className="cutin-body">
+                <div
+                  className="cutin-name"
+                  style={{ color: factionTextColor(combat.attackerFaction) }}
+                >
+                  {combat.attackerName}
+                </div>
+                <div className="cutin-shout">“{combat.shoutText}”</div>
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="cutscene-footer">
           <span className="tabular" style={{ color: 'var(--text-secondary)' }}>
-            적 피해: 병력 -{combat.defenderTroopsBefore - combat.defenderTroopsAfter},
-            사기 -{combat.defenderMoraleBefore - combat.defenderMoraleAfter}
+            방어 피해 <b style={{ color: '#ff8a8a' }}>-{defLoss}</b> (사기 -
+            {combat.defenderMoraleBefore - combat.defenderMoraleAfter})
             {combat.defenderDestroyed ? ' [괴멸!]' : ''}
+            {atkLoss > 0 && (
+              <span>
+                {' '}
+                · 반격 <b style={{ color: '#ffd479' }}>-{atkLoss}</b>
+              </span>
+            )}
           </span>
           <div style={{ display: 'flex', gap: 6 }}>
             <button className="icon-btn" onClick={onToggleSpeed}>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="p_wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#192434"/><stop offset="100%" stop-color="#0d131d"/></linearGradient>
+        <radialGradient id="p_lamp" cx="50%" cy="35%" r="55%"><stop offset="0%" stop-color="#f2c46d" stop-opacity="0.34"/><stop offset="100%" stop-color="#0d131d" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="960" height="540" fill="url(#p_wall)"/>
+      <!-- 고딕 아치 창문 너머 설산 -->
+      <g fill="#263c57" stroke="#5b6f87" stroke-width="4">
+        <path d="M180 340 V120 A80 80 0 0 1 340 120 V340 Z"/>
+        <path d="M620 340 V120 A80 80 0 0 1 780 120 V340 Z"/>
+      </g>
+      <polygon points="180,340 235,215 290,260 340,190 340,340" fill="#4f6c8c" opacity="0.65"/>
+      <polygon points="620,340 680,200 735,250 780,210 780,340" fill="#4f6c8c" opacity="0.65"/>
+      <!-- 쿼다 왕국 휘장 태피스트리 -->
+      <rect x="428" y="62" width="104" height="220" fill="#183661" stroke="#c9a252" stroke-width="3"/>
+      <polygon points="480,104 510,148 480,192 450,148" fill="none" stroke="#ecd08c" stroke-width="3"/>
+      <path d="M480 116 L486 168 L480 180 L474 168 Z" fill="#ecd08c"/>
+      <!-- 작전 테이블 & 촛대 -->
+      <polygon points="100,540 210,368 750,368 860,540" fill="#2c221b" stroke="#6d5324" stroke-width="3"/>
+      <polygon points="260,390 700,390 740,480 220,480" fill="#c9ba96" opacity="0.82" stroke="#7d6741" stroke-width="2"/>
+      <rect width="960" height="540" fill="url(#p_lamp)"/>
+    </svg>

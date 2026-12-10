@@ -26,15 +26,21 @@ import type {
   GridCoord,
   SaveSlotData,
   StageDefinition,
+  StageGrade,
   TacticalSettings,
   TerrainType,
 } from './types';
 
-const SAVE_STORAGE_KEY = 'adf2_save_slots_v1';
-const CLEARED_STORAGE_KEY = 'adf2_cleared_stages_v1';
+const SAVE_STORAGE_KEY = 'adf2_save_slots_v2';
+const CLEARED_STORAGE_KEY = 'adf2_cleared_stages_v2';
+const GRADES_STORAGE_KEY = 'adf2_stage_grades_v2';
+
+const GRADE_ORDER: Record<StageGrade, number> = { S: 4, A: 3, B: 2, C: 1 };
 
 export const DEFAULT_SETTINGS: TacticalSettings = {
+  difficulty: 'classic',
   showCommandAura: true,
+  showThreatOverlay: false,
   showTacticalGuide: true,
   cutsceneSpeed: 1,
   skipCutscene: false,
@@ -56,18 +62,22 @@ export function createInitialTitleState(): GameState {
     selectedUnitId: null,
     battleSubMode: 'idle',
     pendingTarget: null,
+    lastMoveUndo: null,
     playerLostCount: 0,
     enemyKilledCount: 0,
     depotsDestroyed: 0,
     totalDepots: 0,
     triggeredEncounters: [],
     triggeredReinforcements: [],
+    triggeredTurnEvents: [],
     activeDialogue: null,
     dialogueAfterAction: 'none',
     activeCutscene: null,
     phaseBanner: null,
     battleLog: [],
     clearedStages: loadClearedStages(),
+    stageGrades: loadStageGrades(),
+    lastClearGrade: null,
     settings: { ...DEFAULT_SETTINGS },
     resultMessage: '',
   };
@@ -78,7 +88,8 @@ export function initStageState(
   stage: StageDefinition,
   prevSettings: TacticalSettings,
   clearedStages: number[],
-  skipOpening = false
+  skipOpening = false,
+  stageGrades: Record<number, StageGrade> = loadStageGrades()
 ): GameState {
   const gridCopy: TerrainType[][] = stage.grid.map((row) => [...row]);
   let depotCount = 0;
@@ -110,21 +121,36 @@ export function initStageState(
     selectedUnitId: firstPlayer?.id ?? null,
     battleSubMode: 'idle',
     pendingTarget: null,
+    lastMoveUndo: null,
     playerLostCount: 0,
     enemyKilledCount: 0,
     depotsDestroyed: 0,
     totalDepots: depotCount,
     triggeredEncounters: [],
     triggeredReinforcements: [],
+    triggeredTurnEvents: [],
     activeDialogue: skipOpening ? null : stage.openingDialogue,
     dialogueAfterAction: skipOpening ? 'none' : 'briefing',
     activeCutscene: null,
     phaseBanner: null,
     battleLog: [`[${stage.chapterLabel}] ${stage.title} 작전 개시`],
     clearedStages,
+    stageGrades,
+    lastClearGrade: null,
     settings: { ...prevSettings },
     resultMessage: '',
   };
+}
+
+/** 전술 등급(S/A/B/C) 평가 */
+export function computeStageGrade(
+  state: GameState,
+  stage: StageDefinition
+): StageGrade {
+  if (state.playerLostCount === 0 && state.turn <= stage.parTurns) return 'S';
+  if (state.playerLostCount <= 1 && state.turn <= stage.parTurns + 3) return 'A';
+  if (state.playerLostCount <= 2) return 'B';
+  return 'C';
 }
 
 /** 스테이지 승패 조건 평가 */
@@ -139,7 +165,6 @@ export function evaluateVictoryDefeat(
     (u) => u.troops > 0 && u.faction !== 'quauda'
   );
 
-  // 1) 패배 조건 우선 점검
   if (alivePlayers.length === 0) {
     return { status: 'defeat', reason: '쿼다군 출전 부대가 전멸했습니다.' };
   }
@@ -194,7 +219,6 @@ export function evaluateVictoryDefeat(
     }
   }
 
-  // 2) 승리 조건 점검
   const v = stage.victory;
 
   if (v.type === 'capture_castle') {
@@ -287,23 +311,47 @@ export function evaluateVictoryDefeat(
   return { status: 'ongoing', reason: '' };
 }
 
-/** 아군 부대 이동 실행 (경로상 적 요격 사격 + 병참 기지 습격 파괴 처리 포함) */
+/** 아군 부대 이동 실행 (이동 취소 스냅샷 + 요격 사격 + 병참 거점 파괴 + 경로 반환) */
 export function movePlayerUnit(
   state: GameState,
   stage: StageDefinition,
   unitId: string,
   dest: GridCoord
-): { state: GameState; overwatchCombat: CombatResult | null; depotDestroyedNow: boolean } {
+): {
+  state: GameState;
+  overwatchCombat: CombatResult | null;
+  depotDestroyedNow: boolean;
+  movedPath: GridCoord[];
+} {
   const unit = state.units.find((u) => u.id === unitId);
   if (!unit || unit.faction !== 'quauda' || unit.troops <= 0) {
-    return { state, overwatchCombat: null, depotDestroyedNow: false };
+    return {
+      state,
+      overwatchCombat: null,
+      depotDestroyedNow: false,
+      movedPath: [],
+    };
   }
 
   const reachable = computeReachableTiles(unit, state.units, state.grid);
   const node = reachable.get(coordKey(dest.x, dest.y));
   if (!node) {
-    return { state, overwatchCombat: null, depotDestroyedNow: false };
+    return {
+      state,
+      overwatchCombat: null,
+      depotDestroyedNow: false,
+      movedPath: [],
+    };
   }
+
+  const undoSnapshot = {
+    unitId: unit.id,
+    prevX: unit.x,
+    prevY: unit.y,
+    prevFacing: unit.facing,
+    prevAp: unit.ap,
+    prevMagicCharged: unit.magicCharged,
+  };
 
   let units = state.units.map((u) => ({ ...u }));
   const grid = state.grid.map((r) => [...r]);
@@ -312,6 +360,7 @@ export function movePlayerUnit(
   let playerLostCount = state.playerLostCount;
   let depotsDestroyed = state.depotsDestroyed;
   let depotDestroyedNow = false;
+  const movedPath: GridCoord[] = [{ x: unit.x, y: unit.y }];
   const newLogs: string[] = [];
 
   for (let i = 1; i < node.path.length; i++) {
@@ -320,7 +369,9 @@ export function movePlayerUnit(
     const stepReach = computeReachableTiles(currentUnit, units, grid).get(
       coordKey(stepCoord.x, stepCoord.y)
     );
-    const stepCost = stepReach ? stepReach.cost : Math.ceil(node.cost / (node.path.length - 1));
+    const stepCost = stepReach
+      ? stepReach.cost
+      : Math.ceil(node.cost / (node.path.length - 1));
 
     currentUnit = {
       ...currentUnit,
@@ -328,13 +379,11 @@ export function movePlayerUnit(
       y: stepCoord.y,
       facing: getDirectionBetween(prevCoord, stepCoord),
       ap: Math.max(0, currentUnit.ap - stepCost),
-      // 원작 규칙: 마도병은 한 칸이라도 움직이면 모은 마력이 즉시 해제됨
       magicCharged: false,
     };
-
+    movedPath.push({ x: stepCoord.x, y: stepCoord.y });
     units = units.map((u) => (u.id === currentUnit.id ? currentUnit : u));
 
-    // 병참 기지 타일 습격 파괴 (Stage 2 등)
     if (grid[stepCoord.y][stepCoord.x] === 'depot') {
       grid[stepCoord.y][stepCoord.x] = 'wasteland';
       depotsDestroyed += 1;
@@ -344,7 +393,6 @@ export function movePlayerUnit(
       );
     }
 
-    // 이동 중 적군 요격 사격 발동 체크
     const shooter = findOverwatchShooter(
       currentUnit,
       stepCoord,
@@ -359,7 +407,9 @@ export function movePlayerUnit(
         'fire',
         units,
         grid,
-        true
+        true,
+        state.settings.difficulty,
+        stage.weather
       );
       units = units.map((u) => {
         if (u.id === updatedAttacker.id) return updatedAttacker;
@@ -375,11 +425,12 @@ export function movePlayerUnit(
         playerLostCount += 1;
         break;
       }
-      if (currentUnit.morale <= 0) {
-        break;
-      }
+      if (currentUnit.morale <= 0) break;
     }
   }
+
+  // 요격이나 병참 폭파 같은 불가역 이벤트가 없을 때만 이동 취소 허용
+  const canUndo = !overwatchCombat && !depotDestroyedNow;
 
   let nextState: GameState = {
     ...state,
@@ -387,15 +438,43 @@ export function movePlayerUnit(
     units,
     playerLostCount,
     depotsDestroyed,
+    lastMoveUndo: canUndo ? undoSnapshot : null,
     battleSubMode: 'idle',
     pendingTarget: null,
     activeCutscene:
       overwatchCombat && !state.settings.skipCutscene ? overwatchCombat : null,
-    battleLog: [...newLogs, ...state.battleLog].slice(0, 40),
+    battleLog: [...newLogs, ...state.battleLog].slice(0, 50),
   };
 
   nextState = applyOutcomeCheck(nextState, stage);
-  return { state: nextState, overwatchCombat, depotDestroyedNow };
+  return { state: nextState, overwatchCombat, depotDestroyedNow, movedPath };
+}
+
+/** 직전 순수 이동 1회 되돌리기 */
+export function undoLastPlayerMove(state: GameState): GameState {
+  if (!state.lastMoveUndo || state.phase !== 'player') return state;
+  const snap = state.lastMoveUndo;
+  const units = state.units.map((u) =>
+    u.id === snap.unitId
+      ? {
+          ...u,
+          x: snap.prevX,
+          y: snap.prevY,
+          facing: snap.prevFacing,
+          ap: snap.prevAp,
+          magicCharged: snap.prevMagicCharged,
+        }
+      : u
+  );
+  return {
+    ...state,
+    units,
+    selectedUnitId: snap.unitId,
+    battleSubMode: 'move',
+    pendingTarget: null,
+    lastMoveUndo: null,
+    battleLog: ['↺ 직전 부대 이동을 취소했습니다.', ...state.battleLog].slice(0, 50),
+  };
 }
 
 /** 아군 부대 진형 변경 */
@@ -424,12 +503,13 @@ export function changePlayerFormation(
   return {
     ...state,
     units,
+    lastMoveUndo: null,
     battleSubMode: 'idle',
     pendingTarget: null,
     battleLog: [
       `${unit.name}: [${FORMATION_MODIFIERS[formation].name}] 전환 (AP -${cost})`,
       ...state.battleLog,
-    ].slice(0, 40),
+    ].slice(0, 50),
   };
 }
 
@@ -449,7 +529,6 @@ export function changePlayerFacing(
           ...u,
           facing,
           ap: u.ap - FACING_CHANGE_AP_COST,
-          // 원작 규칙: 사소한 방향 전환도 마도병 충전 해제
           magicCharged: false,
         }
       : u
@@ -458,12 +537,13 @@ export function changePlayerFacing(
   return {
     ...state,
     units,
+    lastMoveUndo: null,
     battleSubMode: 'idle',
     pendingTarget: null,
   };
 }
 
-/** 아군 마도병 마력 충전 (1턴 소비, 이동/회전 시 해제) */
+/** 아군 마도병 마력 충전 */
 export function chargePlayerMagic(state: GameState, unitId: string): GameState {
   const unit = state.units.find((u) => u.id === unitId);
   if (
@@ -489,16 +569,17 @@ export function chargePlayerMagic(state: GameState, unitId: string): GameState {
   return {
     ...state,
     units,
+    lastMoveUndo: null,
     battleSubMode: 'idle',
     pendingTarget: null,
     battleLog: [
       `✦ ${unit.name}이(가) 마력을 충전했습니다! (이동·방향전환 없이 다음 턴 포격 가능)`,
       ...state.battleLog,
-    ].slice(0, 40),
+    ].slice(0, 50),
   };
 }
 
-/** 아군 전투 실행 (특수 지휘관 교전 회화 체크 포함) */
+/** 아군 전투 실행 */
 export function performPlayerAttack(
   state: GameState,
   stage: StageDefinition,
@@ -510,10 +591,16 @@ export function performPlayerAttack(
   const defender = state.units.find((u) => u.id === defenderId);
   if (!attacker || !defender) return { state, combat: null };
 
-  const prev = previewCombat(attacker, defender, actionType, state.units, state.grid);
+  const prev = previewCombat(
+    attacker,
+    defender,
+    actionType,
+    state.units,
+    state.grid,
+    state.settings.difficulty
+  );
   if (!prev.canExecute) return { state, combat: null };
 
-  // 특수 지휘관 교전 회화 체크
   const encounter = stage.specialEncounters.find(
     (enc) =>
       !state.triggeredEncounters.includes(enc.id) &&
@@ -528,7 +615,10 @@ export function performPlayerAttack(
     defender,
     actionType,
     state.units,
-    state.grid
+    state.grid,
+    false,
+    state.settings.difficulty,
+    stage.weather
   );
 
   const units = state.units.map((u) => {
@@ -557,6 +647,7 @@ export function performPlayerAttack(
     units,
     enemyKilledCount,
     playerLostCount,
+    lastMoveUndo: null,
     battleSubMode: 'idle',
     pendingTarget: null,
     triggeredEncounters: encounter
@@ -565,16 +656,19 @@ export function performPlayerAttack(
     activeDialogue: encounter ? encounter.lines : state.activeDialogue,
     dialogueAfterAction: encounter ? 'battle' : state.dialogueAfterAction,
     activeCutscene: state.settings.skipCutscene ? null : result,
-    battleLog: [logEntry, ...state.battleLog].slice(0, 40),
+    battleLog: [logEntry, ...state.battleLog].slice(0, 50),
   };
 
   nextState = applyOutcomeCheck(nextState, stage);
   return { state: nextState, combat: result };
 }
 
-/** 플레이어 턴 종료 → 적 페이즈 전환 및 적 AP 회복 */
-export function startEnemyPhase(state: GameState): GameState {
-  const units = state.units.map((u) => {
+/** 플레이어 턴 종료 → 적 페이즈 전환 (적 증원 포함) */
+export function startEnemyPhase(
+  state: GameState,
+  stage?: StageDefinition
+): GameState {
+  let units = state.units.map((u) => {
     if (u.troops <= 0) return u;
     if (u.faction !== 'quauda') {
       const cmd = findDivisionCommandStatus(u, state.units);
@@ -589,27 +683,69 @@ export function startEnemyPhase(state: GameState): GameState {
     return u;
   });
 
+  const triggeredReinforcements = [...state.triggeredReinforcements];
+  let activeDialogue = state.activeDialogue;
+  let dialogueAfterAction = state.dialogueAfterAction;
+  const newLogs: string[] = [];
+
+  if (stage) {
+    for (let idx = 0; idx < stage.reinforcements.length; idx++) {
+      const rev = stage.reinforcements[idx];
+      if (
+        rev.turn === state.turn &&
+        rev.phase === 'enemy' &&
+        !triggeredReinforcements.includes(idx)
+      ) {
+        triggeredReinforcements.push(idx);
+        const spawned = rev.units.map((u) => ({
+          ...u,
+          battalionStats: { ...u.battalionStats },
+          divisionStats: { ...u.divisionStats },
+          actedThisTurn: false,
+        }));
+        units = [...units, ...spawned];
+        if (rev.lines.length > 0) {
+          activeDialogue = rev.lines;
+          dialogueAfterAction = 'battle';
+        }
+        newLogs.push(`⚠ 제${state.turn}턴 적군 증원 부대가 출현했습니다!`);
+      }
+    }
+  }
+
   return {
     ...state,
     phase: 'enemy',
     units,
+    lastMoveUndo: null,
     battleSubMode: 'idle',
     pendingTarget: null,
+    triggeredReinforcements,
+    activeDialogue,
+    dialogueAfterAction,
     phaseBanner: {
       label: 'ENEMY PHASE',
       subLabel: `TURN ${state.turn} · 적군 작전 행동`,
-      faction: state.units.some((u) => u.troops > 0 && u.faction === 'cornell')
+      faction: units.some((u) => u.troops > 0 && u.faction === 'cornell')
         ? 'cornell'
         : 'raul',
     },
+    battleLog: [...newLogs, ...state.battleLog].slice(0, 50),
   };
 }
 
-/** 적군 1개 대대 순차 실행 (UI에서 틱 단위로 호출하거나 테스트에서 루프 실행) */
+/** 적군 1개 대대 순차 실행 */
 export function stepEnemyAi(
   state: GameState,
   stage: StageDefinition
-): { state: GameState; done: boolean; combat: CombatResult | null } {
+): {
+  state: GameState;
+  done: boolean;
+  combat: CombatResult | null;
+  actedUnitId?: string;
+  movedTo?: GridCoord;
+  movedPath?: GridCoord[];
+} {
   const nextEnemy = state.units.find(
     (u) => u.troops > 0 && u.faction !== 'quauda' && !u.actedThisTurn
   );
@@ -622,7 +758,8 @@ export function stepEnemyAi(
     nextEnemy.id,
     state.units,
     state.grid,
-    stage
+    stage,
+    state.settings.difficulty
   );
 
   let playerLostCount = state.playerLostCount;
@@ -640,33 +777,63 @@ export function stepEnemyAi(
       ? outcome.combats[outcome.combats.length - 1]
       : null;
 
+  // 적군 선공 시에도 특수 교전 회화 체크
+  let triggeredEncounters = state.triggeredEncounters;
+  let activeDialogue = state.activeDialogue;
+  let dialogueAfterAction = state.dialogueAfterAction;
+  if (latestCombat) {
+    const enc = stage.specialEncounters.find(
+      (e) =>
+        !triggeredEncounters.includes(e.id) &&
+        ((e.commanderA === latestCombat.attackerCommanderId &&
+          e.commanderB === latestCombat.defenderCommanderId) ||
+          (e.commanderB === latestCombat.attackerCommanderId &&
+            e.commanderA === latestCombat.defenderCommanderId))
+    );
+    if (enc) {
+      triggeredEncounters = [...triggeredEncounters, enc.id];
+      activeDialogue = enc.lines;
+      dialogueAfterAction = 'battle';
+    }
+  }
+
   let nextState: GameState = {
     ...state,
     units: outcome.units,
     playerLostCount,
     enemyKilledCount,
+    triggeredEncounters,
+    activeDialogue,
+    dialogueAfterAction,
     activeCutscene:
       latestCombat && !state.settings.skipCutscene ? latestCombat : null,
-    battleLog: [...outcome.logs, ...state.battleLog].slice(0, 40),
+    battleLog: [...outcome.logs, ...state.battleLog].slice(0, 50),
   };
 
   nextState = applyOutcomeCheck(nextState, stage);
-  return { state: nextState, done: false, combat: latestCombat };
+  return {
+    state: nextState,
+    done: false,
+    combat: latestCombat,
+    actedUnitId: nextEnemy.id,
+    movedTo: outcome.movedTo,
+    movedPath: outcome.movedPath,
+  };
 }
 
-/** 적 턴 완료 → 다음 턴 플레이어 페이즈 전환 (AP·사기 회복 + 증원 이벤트 체크) */
+/** 적 턴 완료 → 다음 턴 플레이어 페이즈 전환 (AP·사기 회복 + 증원 + 중도 턴 회화) */
 export function startNextPlayerTurn(
   state: GameState,
   stage: StageDefinition
 ): GameState {
   const nextTurn = state.turn + 1;
+  const diffBonus = state.settings.difficulty === 'strategist' ? 3 : 0;
 
-  // 아군 AP 회복 및 미교전 휴식 사기 소폭 회복 (사단 지휘권 내 보너스)
   let units = state.units.map((u) => {
     if (u.troops <= 0) return u;
     if (u.faction === 'quauda') {
       const cmd = findDivisionCommandStatus(u, state.units);
-      const moraleRecover = u.morale > 0 ? (cmd.inAura ? 8 : 4) : 4;
+      const moraleRecover = (u.morale > 0 ? (cmd.inAura ? 8 : 4) : 4) + diffBonus;
       return {
         ...u,
         ap: u.maxAp,
@@ -677,8 +844,8 @@ export function startNextPlayerTurn(
     return u;
   });
 
-  // 턴별 증원 이벤트 점검
   const triggeredReinforcements = [...state.triggeredReinforcements];
+  const triggeredTurnEvents = [...state.triggeredTurnEvents];
   let activeDialogue = state.activeDialogue;
   let dialogueAfterAction = state.dialogueAfterAction;
   const newLogs: string[] = [];
@@ -702,7 +869,19 @@ export function startNextPlayerTurn(
         activeDialogue = rev.lines;
         dialogueAfterAction = 'battle';
       }
-      newLogs.push(`🎺 제${nextTurn}턴 증원 부대 도착!`);
+      newLogs.push(`🎺 제${nextTurn}턴 아군 증원 부대 도착!`);
+    }
+  }
+
+  // 전투 중 턴 드라마 이벤트 체크
+  if (!activeDialogue && stage.turnEvents) {
+    const te = stage.turnEvents.find(
+      (ev) => ev.turn === nextTurn && !triggeredTurnEvents.includes(ev.id)
+    );
+    if (te) {
+      triggeredTurnEvents.push(te.id);
+      activeDialogue = te.lines;
+      dialogueAfterAction = 'battle';
     }
   }
 
@@ -711,9 +890,11 @@ export function startNextPlayerTurn(
     turn: nextTurn,
     phase: 'player',
     units,
+    lastMoveUndo: null,
     battleSubMode: 'idle',
     pendingTarget: null,
     triggeredReinforcements,
+    triggeredTurnEvents,
     activeDialogue,
     dialogueAfterAction,
     phaseBanner: {
@@ -721,14 +902,13 @@ export function startNextPlayerTurn(
       subLabel: `TURN ${nextTurn} · 쿼다 왕국군 작전`,
       faction: 'quauda',
     },
-    battleLog: [...newLogs, ...state.battleLog].slice(0, 40),
+    battleLog: [...newLogs, ...state.battleLog].slice(0, 50),
   };
 
   nextState = applyOutcomeCheck(nextState, stage);
   return nextState;
 }
 
-/** 승패 판정 후 상태 전이 적용 */
 function applyOutcomeCheck(state: GameState, stage: StageDefinition): GameState {
   if (
     state.screen === 'stage_clear' ||
@@ -744,10 +924,22 @@ function applyOutcomeCheck(state: GameState, stage: StageDefinition): GameState 
       ? state.clearedStages
       : [...state.clearedStages, stage.id].sort((a, b) => a - b);
     saveClearedStages(cleared);
+
+    const grade = computeStageGrade(state, stage);
+    const prevGrade = state.stageGrades[stage.id];
+    const bestGrade =
+      prevGrade && GRADE_ORDER[prevGrade] > GRADE_ORDER[grade]
+        ? prevGrade
+        : grade;
+    const nextGrades = { ...state.stageGrades, [stage.id]: bestGrade };
+    saveStageGrades(nextGrades);
+
     const isFinal = stage.id === 5;
     return {
       ...state,
       clearedStages: cleared,
+      stageGrades: nextGrades,
+      lastClearGrade: grade,
       resultMessage: outcome.reason,
       activeDialogue: stage.victoryDialogue,
       dialogueAfterAction: isFinal ? 'campaign_ending' : 'stage_clear',
@@ -777,14 +969,16 @@ export function setBattleSubMode(
   };
 }
 
-// === localStorage 세이브/로드 유틸 ===
+// === localStorage 세이브/로드 & 전술 등급 유틸 ===
 
 export function loadClearedStages(): number[] {
   try {
     const raw = localStorage.getItem(CLEARED_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((n) => typeof n === 'number') : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((n) => typeof n === 'number')
+      : [];
   } catch {
     return [];
   }
@@ -794,7 +988,25 @@ export function saveClearedStages(stages: number[]): void {
   try {
     localStorage.setItem(CLEARED_STORAGE_KEY, JSON.stringify(stages));
   } catch {
-    // 사파리 프라이빗 모드 등 저장 불가 환경 무시
+    // 저장 불가 환경 무시
+  }
+}
+
+export function loadStageGrades(): Record<number, StageGrade> {
+  try {
+    const raw = localStorage.getItem(GRADES_STORAGE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as Record<number, StageGrade>;
+  } catch {
+    return {};
+  }
+}
+
+export function saveStageGrades(grades: Record<number, StageGrade>): void {
+  try {
+    localStorage.setItem(GRADES_STORAGE_KEY, JSON.stringify(grades));
+  } catch {
+    // 저장 불가 환경 무시
   }
 }
 
@@ -821,6 +1033,7 @@ export function saveGameToSlot(
       phaseBanner: null,
       battleSubMode: 'idle',
       pendingTarget: null,
+      lastMoveUndo: null,
     };
     slots[slotId] = {
       slotId,
@@ -828,6 +1041,7 @@ export function saveGameToSlot(
       stageId: state.stageId,
       stageTitle,
       turn: state.turn,
+      difficulty: state.settings.difficulty,
       state: cleanState,
     };
     localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(slots));

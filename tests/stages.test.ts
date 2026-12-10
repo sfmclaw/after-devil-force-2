@@ -1,26 +1,38 @@
 import { describe, expect, it } from 'vitest';
+import { CHARACTERS } from '../src/data/characters';
+import { PORTRAIT_URLS, SCENE_URLS } from '../src/data/portraitAssets';
 import { CAMPAIGN_STAGES } from '../src/data/stages';
+import { getActionRangeTiles, previewCombat } from '../src/engine/combat';
 import { TERRAIN_SPECS } from '../src/engine/constants';
 import {
   DEFAULT_SETTINGS,
   initStageState,
+  movePlayerUnit,
+  performPlayerAttack,
   startEnemyPhase,
   startNextPlayerTurn,
   stepEnemyAi,
 } from '../src/engine/gameReducer';
+import { computeReachableTiles } from '../src/engine/pathfinding';
 
-describe('5스테이지 캠페인 데이터 무결성 및 AI 턴 시뮬레이션', () => {
-  it('총 5개 스테이지가 존재하고 모든 맵 행·열 길이가 width/height와 정확히 일치한다', () => {
+describe('5스테이지 캠페인 데이터 무결성, 스토리·에셋 검증 및 다중 턴 전투 시뮬레이션', () => {
+  it('총 5개 스테이지가 존재하고 맵 크기·전략 핀·기본 배경·S등급 턴이 모두 유효하다', () => {
     expect(CAMPAIGN_STAGES.length).toBe(5);
     for (const stage of CAMPAIGN_STAGES) {
       expect(stage.grid.length).toBe(stage.height);
       for (const row of stage.grid) {
         expect(row.length).toBe(stage.width);
       }
+      expect(stage.mapPin.x).toBeGreaterThan(20);
+      expect(stage.mapPin.x).toBeLessThan(780);
+      expect(stage.mapPin.y).toBeGreaterThan(20);
+      expect(stage.mapPin.y).toBeLessThan(440);
+      expect(SCENE_URLS[stage.defaultScene]).toBeTruthy();
+      expect(stage.parTurns).toBeGreaterThanOrEqual(8);
     }
   });
 
-  it('모든 스테이지 초기 부대와 증원 부대가 통행 가능 타일에 중복 없이 배치되어 있다', () => {
+  it('모든 스테이지 초기·증원 부대가 통행 가능 타일에 중복 없이 배치되어 있고 초상화·캐릭터가 실존한다', () => {
     for (const stage of CAMPAIGN_STAGES) {
       const seen = new Set<string>();
       for (const u of stage.initialUnits) {
@@ -41,6 +53,9 @@ describe('5스테이지 캠페인 데이터 무결성 및 AI 턴 시뮬레이션
           `Stage ${stage.id} duplicate coordinate ${key} for ${u.id}`
         ).toBe(false);
         seen.add(key);
+
+        expect(CHARACTERS[u.commanderId], `Missing character ${u.commanderId}`).toBeDefined();
+        expect(PORTRAIT_URLS[u.portraitId], `Missing portrait ${u.portraitId}`).toBeTruthy();
       }
 
       for (const rev of stage.reinforcements) {
@@ -50,10 +65,10 @@ describe('5스테이지 캠페인 데이터 무결성 및 AI 턴 시뮬레이션
           expect(u.y).toBeGreaterThanOrEqual(0);
           expect(u.y).toBeLessThan(stage.height);
           expect(TERRAIN_SPECS[stage.grid[u.y][u.x]].passable).toBe(true);
+          expect(PORTRAIT_URLS[u.portraitId]).toBeTruthy();
         }
       }
 
-      // 승리/패배 조건의 타깃 성채 및 병참기지 검증
       if (stage.victory.targetCastle) {
         const c = stage.victory.targetCastle;
         expect(stage.grid[c.y][c.x]).toBe('castle');
@@ -72,7 +87,41 @@ describe('5스테이지 캠페인 데이터 무결성 및 AI 턴 시뮬레이션
     }
   });
 
-  it('모든 스테이지에서 적 AI 페이즈가 무한 루프 없이 정상 완료되고 다음 턴으로 전환된다', () => {
+  it('모든 회화(오프닝·승리·패배·증원·중도 턴·특수 교전 13종)의 화자·초상화·배경 에셋 무결성', () => {
+    let totalSpecialEncounters = 0;
+    for (const stage of CAMPAIGN_STAGES) {
+      expect(stage.openingDialogue.length).toBeGreaterThanOrEqual(6);
+      expect(stage.victoryDialogue.length).toBeGreaterThanOrEqual(4);
+      expect(stage.defeatDialogue.length).toBeGreaterThanOrEqual(2);
+      expect(stage.turnEvents && stage.turnEvents.length).toBeGreaterThanOrEqual(1);
+      totalSpecialEncounters += stage.specialEncounters.length;
+
+      const allLines = [
+        ...stage.openingDialogue,
+        ...stage.victoryDialogue,
+        ...stage.defeatDialogue,
+        ...stage.reinforcements.flatMap((r) => r.lines),
+        ...(stage.turnEvents ?? []).flatMap((t) => t.lines),
+        ...stage.specialEncounters.flatMap((e) => e.lines),
+      ];
+
+      for (const ln of allLines) {
+        expect(PORTRAIT_URLS[ln.portraitId], `Missing portrait ${ln.portraitId}`).toBeTruthy();
+        if (ln.scene) {
+          expect(SCENE_URLS[ln.scene], `Missing scene ${ln.scene}`).toBeTruthy();
+        }
+        expect(ln.text.trim().length).toBeGreaterThan(4);
+      }
+
+      for (const enc of stage.specialEncounters) {
+        expect(CHARACTERS[enc.commanderA], `Unknown commanderA ${enc.commanderA}`).toBeDefined();
+        expect(CHARACTERS[enc.commanderB], `Unknown commanderB ${enc.commanderB}`).toBeDefined();
+      }
+    }
+    expect(totalSpecialEncounters).toBeGreaterThanOrEqual(10);
+  });
+
+  it('5개 전 스테이지 5턴 연속 자동 교전 시뮬레이션에서 교착·NaN·이탈 없이 밸런스 있게 진행된다', () => {
     for (const stage of CAMPAIGN_STAGES) {
       let state = initStageState(
         stage,
@@ -81,21 +130,107 @@ describe('5스테이지 캠페인 데이터 무결성 및 AI 턴 시뮬레이션
         true
       );
       state = { ...state, screen: 'battle' };
-      state = startEnemyPhase(state);
 
-      let safety = 0;
-      let done = false;
-      while (!done && safety < 50) {
-        const step = stepEnemyAi(state, stage);
-        state = step.state;
-        done = step.done;
-        safety++;
+      for (let round = 1; round <= 5; round++) {
+        if (
+          state.dialogueAfterAction === 'stage_clear' ||
+          state.dialogueAfterAction === 'campaign_ending' ||
+          state.dialogueAfterAction === 'game_over'
+        ) {
+          break;
+        }
+
+        // 간단한 아군 자동 지휘: 각 아군 부대가 가장 가까운 적 방향으로 전진 후 사거리 내 공격 시도
+        const playerIds = state.units
+          .filter((u) => u.troops > 0 && u.faction === 'quauda')
+          .map((u) => u.id);
+
+        for (const pid of playerIds) {
+          const unit = state.units.find((u) => u.id === pid && u.troops > 0);
+          const enemies = state.units.filter((u) => u.troops > 0 && u.faction !== 'quauda');
+          if (!unit || enemies.length === 0) break;
+
+          // 가장 가까운 적 탐색
+          enemies.sort(
+            (a, b) =>
+              Math.abs(a.x - unit.x) +
+              Math.abs(a.y - unit.y) -
+              (Math.abs(b.x - unit.x) + Math.abs(b.y - unit.y))
+          );
+          const nearest = enemies[0];
+
+          const reachable = computeReachableTiles(unit, state.units, state.grid);
+          let bestDest: { x: number; y: number } | null = null;
+          let bestDist = Math.abs(nearest.x - unit.x) + Math.abs(nearest.y - unit.y);
+          for (const node of reachable.values()) {
+            const d = Math.abs(nearest.x - node.x) + Math.abs(nearest.y - node.y);
+            if (d < bestDist && unit.ap - node.cost >= 5) {
+              bestDist = d;
+              bestDest = { x: node.x, y: node.y };
+            }
+          }
+          if (bestDest) {
+            state = movePlayerUnit(state, stage, unit.id, bestDest).state;
+          }
+
+          // 이동 후 공격 가능한 적이 있으면 공격 실행
+          const updatedUnit = state.units.find((u) => u.id === pid && u.troops > 0);
+          if (updatedUnit && updatedUnit.unitClass !== 'mage') {
+            for (const act of ['grenade', 'fire', 'melee'] as const) {
+              const range = getActionRangeTiles(updatedUnit, act, state.width, state.height);
+              const target = state.units.find(
+                (e) =>
+                  e.troops > 0 &&
+                  e.faction !== 'quauda' &&
+                  range.some((t) => t.x === e.x && t.y === e.y)
+              );
+              if (target) {
+                const prev = previewCombat(
+                  updatedUnit,
+                  target,
+                  act,
+                  state.units,
+                  state.grid,
+                  state.settings.difficulty
+                );
+                if (prev.canExecute) {
+                  state = performPlayerAttack(state, stage, updatedUnit.id, target.id, act).state;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        // 적 페이즈 진행 (적 증원 포함)
+        state = startEnemyPhase(state, stage);
+        let safety = 0;
+        let done = false;
+        while (!done && safety < 60) {
+          const step = stepEnemyAi(state, stage);
+          state = step.state;
+          done = step.done;
+          safety++;
+        }
+        expect(done, `Stage ${stage.id} round ${round} AI did not terminate`).toBe(true);
+
+        // 모든 생존 유닛의 병력/사기/AP/좌표 무결성 검증
+        for (const u of state.units) {
+          expect(Number.isNaN(u.troops)).toBe(false);
+          expect(Number.isNaN(u.morale)).toBe(false);
+          expect(Number.isNaN(u.ap)).toBe(false);
+          expect(u.x).toBeGreaterThanOrEqual(0);
+          expect(u.x).toBeLessThan(stage.width);
+          expect(u.y).toBeGreaterThanOrEqual(0);
+          expect(u.y).toBeLessThan(stage.height);
+        }
+
+        state = startNextPlayerTurn(state, stage);
       }
 
-      expect(done).toBe(true);
-      const next = startNextPlayerTurn(state, stage);
-      expect(next.turn).toBe(2);
-      expect(next.phase).toBe('player');
+      // 5턴 시뮬레이션 동안 플레이어 전멸이 즉사급으로 일어나지 않았는지(밸런스 점검)
+      const alivePlayers = state.units.filter((u) => u.troops > 0 && u.faction === 'quauda');
+      expect(alivePlayers.length).toBeGreaterThan(0);
     }
   });
 });

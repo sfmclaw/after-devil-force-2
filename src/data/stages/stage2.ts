@@ -3,8 +3,8 @@ import { createBattalion, line, parseTerrainGrid } from './helpers';
 
 /**
  * 제2장: 은빛 설원의 화룡
- * - 동방 대국 코넬 제국의 설원 보급로를 리시너의 용기병(18AP·척탄 5회)과 카리우트 제3기병사단이 기습!
- * - 원작 2장 '화룡의 강림' 오마주 + 쿼다군 설원 AP -1 우위 극대화
+ * - 리시너 용기병(18AP·척탄 5회) + 카리우트 제3사단 + 리리나 보병대대의 동부 설원 병참 습격전
+ * - 선왕 시시스 암살의 결정적 단서가 코넬 제국 보급 기지에서 발견됨
  */
 const MAP_ROWS = [
   'SSSSFFFF..SSSFSS',
@@ -28,14 +28,17 @@ export const STAGE_2: StageDefinition = {
   subtitle: '코넬 동부 보급선 유격전',
   dateText: '월명력 217년 늦봄',
   locationText: '동부 국경 · 루벨 설원 협로',
+  mapPin: { x: 584, y: 170 },
+  defaultScene: 'snowfield',
+  parTurns: 12,
   weather: 'snow',
   width: 16,
   height: 12,
   grid: parseTerrainGrid(MAP_ROWS),
   briefingSummary:
-    '라울과의 전쟁으로 피폐해진 쿼다의 빈틈을 노려 동방의 대국 코넬 제국이 동부 설원에 보급 거점 4곳을 구축했다. 전면전을 피하고 코넬 본대의 발을 묶기 위해, 리시너의 장갑척탄기병지대(용기병)와 카리우트의 제3사단 기병 선발대가 은밀히 설원으로 침투한다.',
+    '라울과의 전쟁으로 피폐해진 쿼다의 빈틈을 노려 동방 2000년 대국 코넬 제국이 동부 루벨 설원에 보급 거점 4곳을 구축했다. 본대의 발을 묶고 선왕 암살 폭약의 출처를 확보하기 위해, 리시너의 장갑척탄기병지대(용기병)와 카리우트·리리나의 제3사단 기동대가 은빛 눈보라 속으로 출격한다.',
   tacticalHint:
-    '① 북방국 쿼다군은 [설원] 타일에서 적군보다 이동 AP가 1 덜 소모됩니다.\n② 아군 부대가 [병참기지(황금 텐트)] 타일에 진입하면 즉시 폭파됩니다. 모든 적과 정면승부할 필요 없이 기동 유격으로 4곳을 격파하세요.\n③ 리시너 용기병의 [척탄 돌격(5회)]은 반격 불가·초고화력이며, 코넬 마도병은 카리우트 기병으로 충전 전에 급습하면 일격에 처치할 수 있습니다.',
+    '① 북방국 쿼다군은 [설원] 타일에서 적군보다 이동 AP가 1 덜 소모됩니다.\n② 아군 부대가 [병참기지(황금 텐트)] 타일에 진입하면 즉시 폭파됩니다. 모든 적과 정면승부하지 말고 치고 빠지며 4곳을 습격하세요.\n③ 리시너 용기병의 [척탄 돌격(5회)]은 반격 불가·초고화력이며, 코넬 마도병은 카리우트 기병으로 충전 전에 급습하면 일격에 처치할 수 있습니다.',
   victory: {
     type: 'destroy_depots',
     description: '설원 내 코넬군 병참기지 4곳 전부 습격·파괴',
@@ -47,7 +50,7 @@ export const STAGE_2: StageDefinition = {
     protectUnitIds: ['s2_q_risina', 's2_q_kariut'],
   },
   initialUnits: [
-    // === 쿼다군 유격대 ===
+    // === 쿼다군 설원 고속 유격대 ===
     createBattalion({
       id: 's2_q_risina',
       name: '장갑척탄기병지대',
@@ -108,6 +111,22 @@ export const STAGE_2: StageDefinition = {
       facing: 'E',
       troops: 650,
     }),
+    createBattalion({
+      id: 's2_q_lirina',
+      name: '제3사단 좌익보병대대',
+      commanderId: 'lirina',
+      faction: 'quauda',
+      divisionId: 'q_div3',
+      divisionName: '쿼다 제3사단',
+      divisionLeaderId: 'kariut',
+      unitClass: 'infantry',
+      x: 3,
+      y: 4,
+      facing: 'E',
+      troops: 650,
+      morale: 110,
+      maxMorale: 110,
+    }),
 
     // === 코넬 제국 동부 선견 수비대 ===
     createBattalion({
@@ -123,7 +142,7 @@ export const STAGE_2: StageDefinition = {
       x: 11,
       y: 5,
       facing: 'W',
-      troops: 950,
+      troops: 920,
       aiBehavior: 'advance',
       aggroRange: 5,
     }),
@@ -139,7 +158,7 @@ export const STAGE_2: StageDefinition = {
       x: 7,
       y: 8,
       facing: 'W',
-      troops: 750,
+      troops: 740,
       aiBehavior: 'guard',
       aggroRange: 4,
     }),
@@ -155,7 +174,7 @@ export const STAGE_2: StageDefinition = {
       x: 12,
       y: 2,
       facing: 'W',
-      troops: 750,
+      troops: 740,
       aiBehavior: 'guard',
       aggroRange: 4,
     }),
@@ -171,7 +190,7 @@ export const STAGE_2: StageDefinition = {
       x: 12,
       y: 9,
       facing: 'W',
-      troops: 750,
+      troops: 740,
       aiBehavior: 'guard',
       aggroRange: 4,
     }),
@@ -187,7 +206,7 @@ export const STAGE_2: StageDefinition = {
       x: 8,
       y: 3,
       facing: 'W',
-      troops: 800,
+      troops: 780,
       aiBehavior: 'advance',
       aggroRange: 5,
     }),
@@ -219,7 +238,7 @@ export const STAGE_2: StageDefinition = {
       x: 13,
       y: 6,
       facing: 'W',
-      troops: 850,
+      troops: 840,
       aiBehavior: 'guard',
       aggroRange: 3,
     }),
@@ -227,45 +246,142 @@ export const STAGE_2: StageDefinition = {
   openingDialogue: [
     line(
       'kariut',
-      '저 아래 설원 협로에 코넬 제국의 녹색 군기와 보급 텐트 4곳이 확인되었습니다. 게르다 씨의 첩보가 정확했군요.'
+      '능선 너머 루벨 설원에 코넬 제국의 녹색 군기와 보급 텐트 4곳이 확인되었습니다. 게르다 씨의 첩보대로군요.',
+      { scene: 'snowfield', side: 'left' }
+    ),
+    line(
+      'lirina',
+      '카리우트 사단장님! 코넬 제국이라면 2000년 역사를 자랑하는 동방의 거인 아닌가요? 정말 우리 제3사단과 용기병만으로 뚫을 수 있을까요…?',
+      { scene: 'snowfield', side: 'right' }
     ),
     line(
       'risina',
-      '제국군도 이 깊은 눈밭에서 우리 쿼다군만큼 빠르게 기동하지는 못할 겁니다. 선왕 폐하께서 남겨주신 용기병의 진가를 보여드릴 차례군요.'
+      '걱정하지 마십시오, 리리나 양. 코넬의 철갑병들은 따뜻한 남부 평원에서는 강할지 몰라도, 이 무릎까지 빠지는 북방의 눈밭에서는 우리 쿼다군만큼 기동하지 못합니다.',
+      { scene: 'snowfield', side: 'left' }
     ),
     line(
       'kariut',
-      '주의하세요, 리시너. 남동쪽 수비대 사이에 코넬 특무마도병이 섞여 있습니다. 놈들이 마력을 충전하기 전에 내 기병대로 단숨에 목을 베겠습니다.'
+      '맞습니다. 그리고 선왕 시시스 폐하께서 우리에게 남기신 장갑척탄기병—‘화룡’의 진가는 바로 이런 기습 유격전에서 빛을 발하죠. 류더스가 부러워할 만한 무대네요.',
+      { scene: 'snowfield', side: 'left' }
     ),
     line(
       'risina',
-      '알겠습니다, 카리우트 사단장님. 남쪽 거점부터 불꽃을 지르고 동쪽 보급선으로 파고들겠습니다. 모두, 척탄 장전—출격합니다!'
+      '후후, 류더스가 알면 또 자기도 데려가라며 투정을 부렸을 겁니다. …하지만 카리우트 사단장님, 이번 원정은 단순한 보급 차단이 아닙니다. 선왕 폐하의 서거에 정말 코넬이 개입했다면, 그 증거를 반드시 찾아내야 합니다.',
+      { scene: 'snowfield', side: 'right', emphasis: 'dramatic' }
     ),
+    line(
+      'officer_cornell',
+      '경계하라! 서쪽 눈보라 속에서 정체불명의 기병 부대가 접근 중이다! 설마 쿼다의 잔존 병력이 감히 제국 보급선을 노린단 말인가?!',
+      { scene: 'snowfield', side: 'right' }
+    ),
+    line(
+      'kariut',
+      '남동쪽 수비대 사이에 코넬 특무마도병이 보입니다. 마력을 충전하기 전에 제3기병대로 단숨에 목을 베겠습니다. 리리나는 보병대로 적 순찰대의 발을 묶으세요!',
+      { scene: 'snowfield', side: 'left' }
+    ),
+    line(
+      'risina',
+      '전 용기병, 척탄 안전핀 확인—화룡, 은빛 설원으로 강림합니다!',
+      { scene: 'snowfield', side: 'left', emphasis: 'dramatic' }
+    ),
+  ],
+  turnEvents: [
+    {
+      id: 's2_turn5_snow',
+      turn: 5,
+      lines: [
+        line(
+          'risina',
+          '보십시오, 코넬 중보병들이 눈밭에 발이 묶여 진형이 흩어졌습니다! 이 틈에 외곽 보급 거점부터 연쇄적으로 폭파합시다.',
+          { scene: 'snowfield', side: 'left' }
+        ),
+        line(
+          'lirina',
+          '네! 카리우트 사단장님과 리시너 지대장님의 퇴로는 제 좌익보병대가 확실히 엄호하겠습니다!',
+          { scene: 'snowfield', side: 'left' }
+        ),
+      ],
+    },
   ],
   victoryDialogue: [
     line(
       'risina',
-      '병참 거점 4곳 모두 완전히 불태웠습니다. 이로써 코넬 본대는 당분간 동부 산맥을 넘지 못할 겁니다.'
+      '설원 내 병참 거점 4곳 모두 완전히 불태웠습니다. 이로써 코넬 본대는 당분간 동부 산맥을 넘을 엄두를 내지 못할 겁니다.',
+      { scene: 'snowfield', side: 'left' }
+    ),
+    line(
+      'lirina',
+      '사단장님! 불타는 중앙 텐트에서 철제 서류함을 건져냈어요! 코넬 제국 특무마도단 인장이 찍혀 있습니다!',
+      { scene: 'snowfield', side: 'right' }
     ),
     line(
       'kariut',
-      '잠깐… 불탄 천막 사이에서 회수한 암호 문서를 보세요. "월명력 216년 병기공장 폭파 협조자—쿼다 구군부 잔당"이라고 적혀 있습니다…!'
+      '…이럴 수가. 읽어 보십시오, 리시너. “월명력 216년 콰이러스 병기공장 폭파 공작 완료—집행 책임: 특무마도단장 발더스 카인. 쿼다 구군부 내통자 보수 지급 필.”',
+      { scene: 'snowfield', side: 'left', emphasis: 'dramatic' }
     ),
     line(
       'risina',
-      '뭐라고요?! 선왕 시시스 폐하의 서거가 라울 단독 공작이 아니라, 코넬 특무마도단과 얽혀 있었다는 말씀이십니까…?!'
+      '…아버지(시시스 폐하)를 앗아간 그 폭발이, 라울이 아니라 코넬 특무마도단의 음모였다니…! 라울과 쿼다를 서로 싸우게 만들고 어부지리를 노린 거였군요…!',
+      { scene: 'snowfield', side: 'left', emphasis: 'dramatic' }
     ),
     line(
       'gerda',
-      '(급전) 두 사람, 당장 본진으로 귀환하세요! 남서쪽 철교 방면으로 라울 제5군단과 시블 참모가 대군을 이끌고 재침공해 왔습니다!'
+      '(긴급 전서) 카리우트, 리시너—즉시 서쪽으로 회군하세요! 우리가 동부에 묶인 틈을 시블 튜어가 찔렀습니다. 라울 대군이 폭우를 뚫고 아스틸 철교로 밀려들고 있습니다!',
+      { scene: 'bridge', side: 'right', emphasis: 'dramatic' }
+    ),
+    line(
+      'kariut',
+      '시블 튜어… 역시 만만치 않은 참모군요. 폐하와 크랩스 사단장님이 위험합니다. 전군, 즉시 아스틸 철교로 강행군합니다!',
+      { scene: 'snowfield', side: 'left' }
     ),
   ],
   defeatDialogue: [
     line(
       'kariut',
-      '눈보라 속에서 포위망을 뚫지 못했군요… 병참선을 끊지 못하면 쿼다는 동서 양면에서 짓눌리고 맙니다.'
+      '눈보라 속에서 포위망을 뚫지 못했군요… 병참선을 끊지 못하면 쿼다는 동서 양면에서 짓눌리고 맙니다.',
+      { scene: 'snowfield', side: 'left', emphasis: 'dramatic' }
+    ),
+    line(
+      'risina',
+      '카리우트 사단장님, 제가 후위를 막겠습니다! 우선 설원 밖으로 물러나 재정비하신 뒤 다시 기습하시죠.',
+      { scene: 'snowfield', side: 'right' }
     ),
   ],
   reinforcements: [],
-  specialEncounters: [],
+  specialEncounters: [
+    {
+      id: 's2_kariut_cornell',
+      commanderA: 'kariut',
+      commanderB: 'officer_cornell',
+      lines: [
+        line(
+          'officer_cornell',
+          '변방 소국의 여장군이 감히 제국 선견대에 칼을 겨누느냐!',
+          { scene: 'snowfield', side: 'right' }
+        ),
+        line(
+          'kariut',
+          '설원 지형 파악도 못 한 채 보급선을 노출한 오만함—제국의 규율도 별것 아니군요. 제3사단, 돌파하라!',
+          { scene: 'snowfield', side: 'left' }
+        ),
+      ],
+    },
+    {
+      id: 's2_risina_cornell',
+      commanderA: 'risina',
+      commanderB: 'officer_cornell',
+      lines: [
+        line(
+          'risina',
+          '실례하겠습니다만, 선왕 폐하의 명예를 더럽힌 대가는 여기서 치르고 가셔야겠습니다.',
+          { scene: 'snowfield', side: 'left' }
+        ),
+        line(
+          'officer_cornell',
+          '저 기병대… 말에 장갑을 두르고 척탄까지?! 화룡 부대가 실존했단 말인가!',
+          { scene: 'snowfield', side: 'right' }
+        ),
+      ],
+    },
+  ],
 };

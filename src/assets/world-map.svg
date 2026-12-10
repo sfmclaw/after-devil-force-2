@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 460">
+  <defs>
+    <radialGradient id="sea" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#1b314a"/>
+      <stop offset="100%" stop-color="#0d1826"/>
+    </radialGradient>
+    <linearGradient id="land_raul" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5e343a"/>
+      <stop offset="100%" stop-color="#3b2025"/>
+    </linearGradient>
+    <linearGradient id="land_quauda" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2e4f7a"/>
+      <stop offset="100%" stop-color="#1b3252"/>
+    </linearGradient>
+    <linearGradient id="land_cornell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#245243"/>
+      <stop offset="100%" stop-color="#16332a"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="460" fill="url(#sea)"/>
+  <!-- 항해 위경도선 -->
+  <g stroke="#4b6b8f" stroke-width="0.8" opacity="0.24">
+    <line x1="0" y1="115" x2="800" y2="115"/><line x1="0" y1="230" x2="800" y2="230"/><line x1="0" y1="345" x2="800" y2="345"/>
+    <line x1="200" y1="0" x2="200" y2="460"/><line x1="400" y1="0" x2="400" y2="460"/><line x1="600" y1="0" x2="600" y2="460"/>
+  </g>
+  <!-- 서쪽 대국: 라울 연합왕국 -->
+  <path d="M24 72 L276 58 L302 154 L274 260 L306 382 L190 426 L44 398 L16 240 Z" fill="url(#land_raul)" stroke="#c77a80" stroke-width="2.2"/>
+  <!-- 중앙 산악 소국: 쿼다 왕국 -->
+  <path d="M276 58 L516 54 L538 186 L502 326 L432 396 L306 382 L274 260 L302 154 Z" fill="url(#land_quauda)" stroke="#e6c46e" stroke-width="2.6"/>
+  <!-- 동쪽 2000년 대국: 코넬 제국 -->
+  <path d="M516 54 L768 62 L784 228 L754 404 L574 422 L502 326 L538 186 Z" fill="url(#land_cornell)" stroke="#6fb89c" stroke-width="2.2"/>
+
+  <!-- 양산맥(쿼다 자연 방벽) -->
+  <g fill="#a8bed6" opacity="0.58" stroke="#182536" stroke-width="1.2">
+    <polygon points="274,116 292,84 310,116"/><polygon points="286,154 304,122 322,154"/>
+    <polygon points="498,112 516,80 534,112"/><polygon points="512,158 530,126 548,158"/>
+    <polygon points="365,95 388,60 412,95"/><polygon points="410,104 432,72 454,104"/>
+  </g>
+  <!-- 아스틸 대하천 -->
+  <path d="M352 140 Q320 220 295 280 Q276 335 288 390" fill="none" stroke="#62a8e5" stroke-width="5" opacity="0.78"/>
+  <!-- 수도 콰이러스 -->
+  <g transform="translate(402, 160)">
+    <polygon points="0,-12 4,-4 12,-4 6,2 8,10 0,5 -8,10 -6,2 -12,-4 -4,-4" fill="#ffe184" stroke="#182230" stroke-width="1.5"/>
+    <text x="0" y="24" text-anchor="middle" font-family="serif" font-size="13" font-weight="bold" fill="#fff4d2">수도 콰이러스</text>
+  </g>
+  <!-- 국가명 표기 -->
+  <text x="148" y="130" text-anchor="middle" font-family="serif" font-size="22" font-weight="bold" fill="#f7c8cc" opacity="0.92">라울 연합왕국</text>
+  <text x="148" y="152" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#d99ca2">서방 종주 대국 · 수도 네필</text>
+  <text x="404" y="114" text-anchor="middle" font-family="serif" font-size="20" font-weight="bold" fill="#fff2cc">쿼다 왕국</text>
+  <text x="684" y="112" text-anchor="middle" font-family="serif" font-size="21" font-weight="bold" fill="#bfead8" opacity="0.92">코넬 제국</text>
+  <text x="684" y="132" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#8ecbb3">동방 2000년 대국</text>
+
+  <!-- 나침반 로즈 -->
+  <g transform="translate(724, 392)" opacity="0.75">
+    <circle r="28" fill="none" stroke="#c9a252" stroke-width="1.5"/>
+    <polygon points="0,-24 6,-4 0,-8 -6,-4" fill="#ecd08c"/>
+    <polygon points="0,24 6,4 0,8 -6,4" fill="#7a8ea6"/>
+    <text x="0" y="-30" text-anchor="middle" font-family="serif" font-size="10" fill="#ecd08c">N</text>
+  </g>
+</svg>

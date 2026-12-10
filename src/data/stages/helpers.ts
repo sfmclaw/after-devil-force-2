@@ -1,4 +1,5 @@
 import { CHARACTERS } from '../characters';
+import type { EventSceneId } from '../portraitAssets';
 import { UNIT_CLASS_SPECS } from '../../engine/constants';
 import type {
   Battalion,
@@ -23,7 +24,6 @@ const CHAR_TO_TERRAIN: Record<string, TerrainType> = {
   D: 'depot',
 };
 
-/** 문자열 지도 배열을 TerrainType[][] 로 파싱 */
 export function parseTerrainGrid(rows: string[]): TerrainType[][] {
   return rows.map((row) =>
     row.split('').map((ch) => CHAR_TO_TERRAIN[ch] ?? 'plain')
@@ -53,9 +53,9 @@ export interface CreateBattalionParams {
   aiBehavior?: Battalion['aiBehavior'];
   aggroRange?: number;
   isObjectiveTarget?: boolean;
+  magicCharged?: boolean;
 }
 
-/** 캐릭터 프로필과 병과 스펙을 결합해 표준 대대 객체 생성 */
 export function createBattalion(p: CreateBattalionParams): Battalion {
   const spec = UNIT_CLASS_SPECS[p.unitClass];
   const cmdProfile = CHARACTERS[p.commanderId];
@@ -107,7 +107,7 @@ export function createBattalion(p: CreateBattalionParams): Battalion {
     maxAmmo: spec.baseAmmo,
     grenades: p.unitClass === 'dragoon' ? 5 : 0,
     maxGrenades: p.unitClass === 'dragoon' ? 5 : 0,
-    magicCharged: false,
+    magicCharged: p.magicCharged ?? false,
     battalionStats: {
       meleeAtk: p.battalionStats?.meleeAtk ?? baseBat.meleeAtk,
       fireAtk: p.battalionStats?.fireAtk ?? baseBat.fireAtk,
@@ -124,15 +124,29 @@ export function createBattalion(p: CreateBattalionParams): Battalion {
   };
 }
 
-/** 캐릭터 프로필 기반 대사 객체 생성 헬퍼 */
-export function line(speakerId: string, text: string): DialogueLine {
+export interface LineOpts {
+  side?: 'left' | 'right';
+  scene?: EventSceneId;
+  emphasis?: 'normal' | 'dramatic';
+}
+
+/** 2인 대면 연출 및 배경 전환 지원 대사 생성 헬퍼 */
+export function line(
+  speakerId: string,
+  text: string,
+  opts?: LineOpts
+): DialogueLine {
   const ch = CHARACTERS[speakerId];
+  const faction: Faction = ch?.faction ?? 'quauda';
   return {
     speakerId,
     speakerName: ch?.name ?? speakerId,
     title: ch?.title,
     portraitId: ch?.id ?? 'officer_quauda',
-    faction: ch?.faction ?? 'quauda',
+    faction,
     text,
+    side: opts?.side ?? (faction === 'quauda' ? 'left' : 'right'),
+    scene: opts?.scene,
+    emphasis: opts?.emphasis ?? 'normal',
   };
 }

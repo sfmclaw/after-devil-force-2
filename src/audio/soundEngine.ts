@@ -1,9 +1,10 @@
 /**
- * Web Audio API 기반 1998년 GM/MIDI 풍 신시사이저 군악 BGM & 효과음 엔진
- * - 외부 오디오 파일 없이 즉시 실행 가능하며 iOS Safari 오디오 잠금 해제를 자동 처리합니다.
+ * Web Audio API 기반 1998년 GM/FM 신스 4성부 군악 오케스트레이션 & 효과음 엔진
+ * - 멜로디(브라스/현악) + 화음 패드 + 베이스 + 스네어/팀파니 군악 행진 리듬
+ * - iOS Safari 오디오 잠금 해제 자동 처리
  */
 
-export type BgmTrack = 'none' | 'title' | 'quauda' | 'enemy' | 'victory';
+export type BgmTrack = 'none' | 'title' | 'briefing' | 'quauda' | 'enemy' | 'boss' | 'victory';
 export type SfxType =
   | 'click'
   | 'move'
@@ -18,6 +19,9 @@ export type SfxType =
   | 'phase';
 
 const NOTE_FREQ: Record<string, number> = {
+  G2: 98.0,
+  A2: 110.0,
+  Bb2: 116.54,
   C3: 130.81,
   D3: 146.83,
   Eb3: 155.56,
@@ -46,14 +50,17 @@ const NOTE_FREQ: Record<string, number> = {
 
 interface TrackPattern {
   tempoMs: number;
-  melody: Array<string | null>;
-  bass: Array<string | null>;
   wave: OscillatorType;
+  melody: Array<string | null>;
+  harmony: Array<string | null>;
+  bass: Array<string | null>;
+  /** 0: 없음, 1: 팀파니, 2: 스네어, 3: 팀파니+스네어 */
+  perc: number[];
 }
 
 const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
   title: {
-    tempoMs: 360,
+    tempoMs: 340,
     wave: 'triangle',
     melody: [
       'D4', null, 'A4', 'G4', 'F4', 'E4', 'D4', null,
@@ -61,15 +68,51 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
       'A4', 'Bb4', 'C5', 'D5', 'C5', 'A4', 'G4', 'F4',
       'E4', 'F4', 'G4', 'E4', 'D4', null, null, null,
     ],
+    harmony: [
+      'F3', null, 'C4', null, 'D4', null, 'A3', null,
+      'A3', null, 'F4', null, 'C4', null, 'Bb3', null,
+      'F4', null, 'G4', null, 'E4', null, 'D4', null,
+      'C4', null, 'E4', null, 'A3', null, null, null,
+    ],
     bass: [
-      'D3', null, 'A3', null, 'D3', null, 'A3', null,
-      'F3', null, 'C4', null, 'G3', null, 'D3', null,
-      'Bb3', null, 'F3', null, 'C4', null, 'A3', null,
-      'A3', null, 'E3', null, 'D3', null, 'A3', null,
+      'D3', null, 'A2', null, 'D3', null, 'A2', null,
+      'F3', null, 'C3', null, 'G3', null, 'D3', null,
+      'Bb2', null, 'F3', null, 'C3', null, 'A2', null,
+      'A2', null, 'E3', null, 'D3', null, 'A2', null,
+    ],
+    perc: [
+      1, 0, 0, 2, 1, 0, 2, 0, 1, 0, 0, 2, 1, 0, 2, 2,
+      1, 0, 2, 0, 1, 0, 2, 0, 1, 2, 1, 2, 3, 0, 0, 0,
+    ],
+  },
+  briefing: {
+    tempoMs: 310,
+    wave: 'triangle',
+    melody: [
+      'A4', null, 'E4', 'F4', 'G4', null, 'E4', null,
+      'F4', 'G4', 'A4', 'C5', 'B4', null, 'A4', null,
+      'D5', null, 'C5', 'B4', 'A4', 'G4', 'F4', 'E4',
+      'F4', null, 'E4', 'D4', 'E4', null, null, null,
+    ],
+    harmony: [
+      'C4', null, 'C4', null, 'B3', null, 'C4', null,
+      'D4', null, 'F4', null, 'E4', null, 'C4', null,
+      'F4', null, 'E4', null, 'D4', null, 'C4', null,
+      'D4', null, 'B3', null, 'B3', null, null, null,
+    ],
+    bass: [
+      'A2', null, 'E3', null, 'G2', null, 'C3', null,
+      'D3', null, 'F3', null, 'E3', null, 'A2', null,
+      'D3', null, 'A2', null, 'F3', null, 'C3', null,
+      'D3', null, 'E3', null, 'A2', null, null, null,
+    ],
+    perc: [
+      1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 2,
+      1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 0, 0,
     ],
   },
   quauda: {
-    tempoMs: 250,
+    tempoMs: 235,
     wave: 'sawtooth',
     melody: [
       'D4', 'D4', 'F4', 'A4', 'G4', 'F4', 'E4', 'A4',
@@ -77,15 +120,25 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
       'F4', 'G4', 'A4', 'D5', 'C5', 'Bb4', 'A4', 'G4',
       'A4', 'F4', 'E4', 'D4', 'D4', null, 'A4', null,
     ],
+    harmony: [
+      'A3', null, 'D4', null, 'Bb3', null, 'C4', null,
+      'F4', null, 'E4', null, 'F4', null, 'E4', null,
+      'D4', null, 'F4', null, 'E4', null, 'F4', null,
+      'F4', null, 'C4', null, 'A3', null, 'E4', null,
+    ],
     bass: [
-      'D3', 'D3', 'A3', 'D3', 'G3', 'G3', 'A3', 'A3',
-      'Bb3', 'Bb3', 'F3', 'F3', 'C4', 'A3', 'G3', 'A3',
-      'D3', 'F3', 'A3', 'D3', 'Bb3', 'G3', 'A3', 'A3',
-      'D3', 'A3', 'E3', 'A3', 'D3', 'D3', 'A3', null,
+      'D3', 'D3', 'A2', 'D3', 'G2', 'G2', 'A2', 'A2',
+      'Bb2', 'Bb2', 'F3', 'F3', 'C3', 'A2', 'G2', 'A2',
+      'D3', 'F3', 'A2', 'D3', 'Bb2', 'G2', 'A2', 'A2',
+      'D3', 'A2', 'E3', 'A2', 'D3', 'D3', 'A2', null,
+    ],
+    perc: [
+      1, 2, 2, 1, 2, 0, 1, 2, 3, 0, 2, 2, 1, 0, 2, 2,
+      1, 2, 2, 1, 2, 0, 1, 2, 1, 2, 1, 2, 3, 2, 1, 0,
     ],
   },
   enemy: {
-    tempoMs: 270,
+    tempoMs: 255,
     wave: 'square',
     melody: [
       'C4', null, 'Eb4', 'D4', 'C4', 'B3', 'C4', null,
@@ -93,15 +146,51 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
       'Eb4', 'D4', 'C4', 'G3', 'Ab3', 'Bb3', 'C4', 'D4',
       'Eb4', 'C4', 'B3', 'G3', 'C4', null, null, null,
     ],
+    harmony: [
+      'G3', null, 'C4', null, 'Ab3', null, 'G3', null,
+      'Eb4', null, 'F4', null, 'D4', null, 'B3', null,
+      'C4', null, 'G3', null, 'F3', null, 'Ab3', null,
+      'C4', null, 'G3', null, 'G3', null, null, null,
+    ],
     bass: [
-      'C3', null, 'G3', null, 'Ab3', null, 'G3', null,
-      'F3', null, 'C4', null, 'G3', null, 'G3', null,
-      'Ab3', null, 'Eb3', null, 'F3', null, 'G3', null,
-      'C3', null, 'G3', null, 'C3', null, 'G3', null,
+      'C3', null, 'G2', null, 'Ab3', null, 'G2', null,
+      'F3', null, 'C3', null, 'G2', null, 'G2', null,
+      'Ab3', null, 'Eb3', null, 'F3', null, 'G2', null,
+      'C3', null, 'G2', null, 'C3', null, 'G2', null,
+    ],
+    perc: [
+      1, 0, 1, 2, 1, 0, 2, 0, 1, 0, 1, 2, 1, 2, 2, 0,
+      1, 0, 1, 2, 1, 0, 2, 2, 1, 0, 2, 2, 3, 0, 1, 0,
+    ],
+  },
+  boss: {
+    tempoMs: 215,
+    wave: 'sawtooth',
+    melody: [
+      'D4', 'F4', 'A4', 'D5', 'C5', 'Bb4', 'A4', 'G4',
+      'F4', 'E4', 'D4', 'F4', 'A4', null, 'A4', 'Bb4',
+      'C5', 'D5', 'F5', 'E5', 'D5', 'C5', 'Bb4', 'A4',
+      'G4', 'A4', 'Bb4', 'A4', 'D5', null, 'A4', null,
+    ],
+    harmony: [
+      'A3', null, 'F4', null, 'E4', null, 'D4', null,
+      'D4', null, 'A3', null, 'F4', null, 'F4', null,
+      'G4', null, 'A4', null, 'F4', null, 'D4', null,
+      'E4', null, 'G4', null, 'F4', null, 'E4', null,
+    ],
+    bass: [
+      'D3', 'D3', 'A2', 'D3', 'C3', 'C3', 'G2', 'A2',
+      'Bb2', 'Bb2', 'A2', 'A2', 'D3', 'D3', 'A2', 'D3',
+      'F3', 'F3', 'C3', 'C3', 'Bb2', 'Bb2', 'F3', 'F3',
+      'G2', 'A2', 'Bb2', 'A2', 'D3', 'D3', 'A2', 'A2',
+    ],
+    perc: [
+      3, 2, 1, 2, 3, 2, 1, 2, 3, 2, 2, 1, 3, 2, 1, 2,
+      3, 2, 1, 2, 3, 2, 1, 2, 3, 2, 3, 2, 3, 2, 1, 2,
     ],
   },
   victory: {
-    tempoMs: 280,
+    tempoMs: 265,
     wave: 'triangle',
     melody: [
       'F4', 'A4', 'C5', null, 'D5', 'C5', 'A4', 'G4',
@@ -109,11 +198,21 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
       'G5', 'F5', 'D5', 'C5', 'D5', 'C5', 'A4', 'G4',
       'F4', 'A4', 'C5', 'F5', 'F5', null, null, null,
     ],
+    harmony: [
+      'C4', null, 'F4', null, 'F4', null, 'E4', null,
+      'C4', null, 'F4', null, 'Bb4', null, 'C5', null,
+      'C5', null, 'Bb4', null, 'A4', null, 'E4', null,
+      'C4', null, 'A4', null, 'A4', null, null, null,
+    ],
     bass: [
-      'F3', null, 'C4', null, 'Bb3', null, 'F3', null,
-      'D3', null, 'A3', null, 'Bb3', null, 'C4', null,
-      'C4', null, 'G3', null, 'Bb3', null, 'C4', null,
-      'F3', null, 'C4', null, 'F3', null, null, null,
+      'F3', null, 'C3', null, 'Bb2', null, 'F3', null,
+      'D3', null, 'A2', null, 'Bb2', null, 'C3', null,
+      'C3', null, 'G2', null, 'Bb2', null, 'C3', null,
+      'F3', null, 'C3', null, 'F3', null, null, null,
+    ],
+    perc: [
+      1, 0, 2, 0, 1, 0, 2, 2, 1, 0, 2, 0, 3, 0, 2, 0,
+      1, 0, 2, 0, 1, 0, 2, 2, 1, 2, 1, 2, 3, 0, 0, 0,
     ],
   },
 };
@@ -121,12 +220,11 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
-  private volume = 0.4;
+  private volume = 0.42;
   private currentTrack: BgmTrack = 'none';
   private stepIndex = 0;
   private timerId: number | null = null;
 
-  /** iOS Safari 대응: 사용자 제스처 콜백 내에서 AudioContext 활성화 */
   public unlock(): void {
     if (typeof window === 'undefined') return;
     const AudioCtx =
@@ -180,14 +278,27 @@ class SoundEngine {
       if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
       const idx = this.stepIndex % pattern.melody.length;
       const melNote = pattern.melody[idx];
+      const harmNote = pattern.harmony[idx];
       const bassNote = pattern.bass[idx];
-      const dur = (pattern.tempoMs / 1000) * 0.85;
+      const percHit = pattern.perc[idx] ?? 0;
+      const dur = (pattern.tempoMs / 1000) * 0.88;
 
       if (melNote && NOTE_FREQ[melNote]) {
-        this.playTone(NOTE_FREQ[melNote], dur, pattern.wave, 0.08 * this.volume);
+        this.playTone(NOTE_FREQ[melNote], dur, pattern.wave, 0.068 * this.volume);
+      }
+      if (harmNote && NOTE_FREQ[harmNote]) {
+        this.playTone(NOTE_FREQ[harmNote], dur * 1.1, 'triangle', 0.042 * this.volume);
       }
       if (bassNote && NOTE_FREQ[bassNote]) {
-        this.playTone(NOTE_FREQ[bassNote], dur, 'triangle', 0.1 * this.volume);
+        this.playTone(NOTE_FREQ[bassNote], dur, 'triangle', 0.088 * this.volume);
+      }
+      if (percHit === 1 || percHit === 3) {
+        // 팀파니
+        this.playTone(92, 0.14, 'sine', 0.11 * this.volume, 52);
+      }
+      if (percHit === 2 || percHit === 3) {
+        // 군악 스네어
+        this.playNoiseBurst(0.065, 0.055 * this.volume, 2800);
       }
       this.stepIndex++;
     }, pattern.tempoMs);
@@ -207,7 +318,7 @@ class SoundEngine {
     const filter = this.ctx.createBiquadFilter();
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1900, now);
+    filter.frequency.setValueAtTime(1950, now);
 
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
@@ -216,7 +327,7 @@ class SoundEngine {
     }
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(gainLevel, now + 0.015);
+    gain.gain.linearRampToValueAtTime(gainLevel, now + 0.014);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
 
     osc.connect(filter);
@@ -263,27 +374,27 @@ class SoundEngine {
         this.playTone(680, 0.06, 'triangle', 0.14 * v, 440);
         break;
       case 'move':
-        this.playTone(220, 0.09, 'triangle', 0.14 * v, 150);
+        this.playTone(210, 0.09, 'triangle', 0.14 * v, 145);
         break;
       case 'formation':
         this.playTone(392, 0.1, 'triangle', 0.16 * v);
         window.setTimeout(() => this.playTone(523, 0.14, 'triangle', 0.16 * v), 85);
         break;
       case 'fire':
-        this.playNoiseBurst(0.24, 0.32 * v, 1400);
+        this.playNoiseBurst(0.24, 0.32 * v, 1450);
         this.playTone(140, 0.12, 'sawtooth', 0.14 * v, 45);
         break;
       case 'volley':
         [0, 90, 180].forEach((delay) => {
           window.setTimeout(() => {
-            this.playNoiseBurst(0.28, 0.36 * v, 1550);
+            this.playNoiseBurst(0.28, 0.36 * v, 1600);
             this.playTone(130, 0.14, 'sawtooth', 0.16 * v, 40);
           }, delay);
         });
         break;
       case 'melee':
         this.playNoiseBurst(0.16, 0.25 * v, 2400);
-        this.playTone(520, 0.12, 'sawtooth', 0.18 * v, 190);
+        this.playTone(540, 0.12, 'sawtooth', 0.18 * v, 190);
         window.setTimeout(() => this.playTone(460, 0.14, 'sawtooth', 0.16 * v, 140), 110);
         break;
       case 'grenade':
@@ -296,7 +407,7 @@ class SoundEngine {
       case 'magic':
         this.playTone(240, 0.28, 'sine', 0.2 * v, 880);
         window.setTimeout(() => {
-          this.playNoiseBurst(0.5, 0.38 * v, 2200);
+          this.playNoiseBurst(0.52, 0.38 * v, 2200);
           this.playTone(620, 0.45, 'sawtooth', 0.22 * v, 90);
         }, 200);
         break;

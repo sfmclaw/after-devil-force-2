@@ -1,7 +1,10 @@
 /**
  * 《애프터 데빌포스 II ~철의 요람과 북방의 검~》 핵심 타입 정의
- * 원작 《애프터 데빌포스 ~미치광이 왕의 후계자~》의 대대 단위 전술 워게임 규칙을 정확히 모델링합니다.
+ * 원작 《애프터 데빌포스 ~미치광이 왕의 후계자~》의 대대 단위 전술 워게임 규칙과
+ * 확장 캠페인 연출·난이도·전술 등급·이동 취소(Undo) 시스템을 모델링합니다.
  */
+
+import type { EventSceneId } from '../data/portraitAssets';
 
 export type Faction = 'quauda' | 'raul' | 'cornell';
 
@@ -38,11 +41,10 @@ export type CombatActionType =
   | 'grenade'
   | 'magic';
 
-/**
- * 원작 부대 정보 화면의 2행 3열 고정계수 행렬
- * - 1행(공격): 백병 공격 / 사격 공격 / 마법 공격
- * - 2행(방어): 백병 방어 / 사격 방어 / 마법 방어
- */
+export type DifficultyMode = 'classic' | 'strategist';
+
+export type StageGrade = 'S' | 'A' | 'B' | 'C';
+
 export interface StatMatrix2x3 {
   meleeAtk: number;
   fireAtk: number;
@@ -52,7 +54,6 @@ export interface StatMatrix2x3 {
   magicDef: number;
 }
 
-/** 진형별 방향(정면/측면/후방) 방어 보정 및 공격 보정 */
 export interface FormationModifier {
   id: Formation;
   name: string;
@@ -75,7 +76,6 @@ export interface FormationModifier {
   moraleDamageMult: number;
 }
 
-/** 1개 대대 유닛 (원작 기준 500~1,200명 규모, 마도병은 소수 정예) */
 export interface Battalion {
   id: string;
   name: string;
@@ -85,7 +85,6 @@ export interface Battalion {
   faction: Faction;
   divisionId: string;
   divisionName: string;
-  /** 사단 직영대대 여부 (생존 시 맨해튼 거리 3칸 내 동일 사단 대대에 지휘력 부여) */
   isDivisionHQ: boolean;
   unitClass: UnitClass;
   x: number;
@@ -102,22 +101,15 @@ export interface Battalion {
   maxAmmo: number;
   grenades: number;
   maxGrenades: number;
-  /** 마도병 1턴 마력 충전 상태 (이동·방향전환 시 즉시 해제) */
   magicCharged: boolean;
-  /** 대대장 고유의 2×3 지휘력 행렬 (항시 적용) */
   battalionStats: StatMatrix2x3;
-  /** 소속 사단장의 2×3 사단 지휘력 행렬 (직영대대 거리 ≤ 3일 때만 적용) */
   divisionStats: StatMatrix2x3;
-  /** 적군 AI 행동 상태 (원작식 순차 진군 → 교전 각성) */
   aiBehavior: 'advance' | 'engaged' | 'guard' | 'patrol';
   aggroRange: number;
-  /** 스테이지 승리 조건 목표 대대 여부 */
   isObjectiveTarget?: boolean;
-  /** 이번 적 턴에 이미 행동을 마쳤는지 여부 */
   actedThisTurn?: boolean;
 }
 
-/** 지휘권 포함 부대 종합 능력치 분석 결과 (부대 정보 UI용) */
 export interface UnitEffectiveStats {
   inCommandAura: boolean;
   commandHqId: string | null;
@@ -142,6 +134,31 @@ export interface MoveNode {
   path: GridCoord[];
 }
 
+export interface MoveUndoSnapshot {
+  unitId: string;
+  prevX: number;
+  prevY: number;
+  prevFacing: Direction;
+  prevAp: number;
+  prevMagicCharged: boolean;
+}
+
+export interface FieldPopup {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  createdAt: number;
+}
+
+export interface MoveAnimationState {
+  unitId: string;
+  path: GridCoord[];
+  startedAt: number;
+  durationMs: number;
+}
+
 export interface CombatPreview {
   actionType: CombatActionType;
   attackerId: string;
@@ -163,6 +180,8 @@ export interface CombatResult {
   actionType: CombatActionType;
   isOverwatch: boolean;
   attackerId: string;
+  attackerCommanderId: string;
+  attackerPortraitId: string;
   attackerName: string;
   attackerFaction: Faction;
   attackerClass: UnitClass;
@@ -172,6 +191,8 @@ export interface CombatResult {
   attackerMoraleBefore: number;
   attackerMoraleAfter: number;
   defenderId: string;
+  defenderCommanderId: string;
+  defenderPortraitId: string;
   defenderName: string;
   defenderFaction: Faction;
   defenderClass: UnitClass;
@@ -185,6 +206,8 @@ export interface CombatResult {
   attackerDestroyed: boolean;
   counterOccurred: boolean;
   terrain: TerrainType;
+  weather: WeatherType;
+  shoutText?: string | null;
 }
 
 export interface DialogueLine {
@@ -194,6 +217,12 @@ export interface DialogueLine {
   portraitId: string;
   faction: Faction;
   text: string;
+  /** 2인 대면 연출 시 화자 배치 방향 (미지정 시 쿼다=좌측, 타국=우측) */
+  side?: 'left' | 'right';
+  /** 대화 배경 일러스트 */
+  scene?: EventSceneId;
+  /** 강조 연출 */
+  emphasis?: 'normal' | 'dramatic';
 }
 
 export interface SpecialEncounter {
@@ -208,6 +237,12 @@ export interface ReinforcementEvent {
   phase: 'player' | 'enemy';
   lines: DialogueLine[];
   units: Battalion[];
+}
+
+export interface TurnDialogueEvent {
+  id: string;
+  turn: number;
+  lines: DialogueLine[];
 }
 
 export interface StageVictoryCondition {
@@ -241,10 +276,15 @@ export interface StageDefinition {
   subtitle: string;
   dateText: string;
   locationText: string;
+  /** 아대륙 훠리스 전략 지도(800×460) 위 거점 좌표 */
+  mapPin: { x: number; y: number };
+  /** 기본 이벤트 배경 */
+  defaultScene: EventSceneId;
+  /** S등급 기준 턴 수 */
+  parTurns: number;
   weather: WeatherType;
   width: number;
   height: number;
-  /** [y][x] 형태의 2차원 지형 맵 */
   grid: TerrainType[][];
   briefingSummary: string;
   tacticalHint: string;
@@ -255,11 +295,13 @@ export interface StageDefinition {
   victoryDialogue: DialogueLine[];
   defeatDialogue: DialogueLine[];
   reinforcements: ReinforcementEvent[];
+  turnEvents?: TurnDialogueEvent[];
   specialEncounters: SpecialEncounter[];
 }
 
 export type ScreenMode =
   | 'title'
+  | 'campaign_map'
   | 'opening'
   | 'briefing'
   | 'battle'
@@ -278,7 +320,9 @@ export type BattleSubMode =
   | 'attack_magic';
 
 export interface TacticalSettings {
+  difficulty: DifficultyMode;
   showCommandAura: boolean;
+  showThreatOverlay: boolean;
   showTacticalGuide: boolean;
   cutsceneSpeed: 1 | 2;
   skipCutscene: boolean;
@@ -298,20 +342,29 @@ export interface GameState {
   units: Battalion[];
   selectedUnitId: string | null;
   battleSubMode: BattleSubMode;
-  /** 2단계 확정 탭용 미리보기 목표 좌표 */
   pendingTarget: GridCoord | null;
+  lastMoveUndo: MoveUndoSnapshot | null;
   playerLostCount: number;
   enemyKilledCount: number;
   depotsDestroyed: number;
   totalDepots: number;
   triggeredEncounters: string[];
   triggeredReinforcements: number[];
+  triggeredTurnEvents: string[];
   activeDialogue: DialogueLine[] | null;
-  dialogueAfterAction: 'none' | 'briefing' | 'battle' | 'stage_clear' | 'game_over' | 'campaign_ending';
+  dialogueAfterAction:
+    | 'none'
+    | 'briefing'
+    | 'battle'
+    | 'stage_clear'
+    | 'game_over'
+    | 'campaign_ending';
   activeCutscene: CombatResult | null;
   phaseBanner: { label: string; subLabel: string; faction: Faction } | null;
   battleLog: string[];
   clearedStages: number[];
+  stageGrades: Record<number, StageGrade>;
+  lastClearGrade: StageGrade | null;
   settings: TacticalSettings;
   resultMessage: string;
 }
@@ -322,5 +375,6 @@ export interface SaveSlotData {
   stageId: number;
   stageTitle: string;
   turn: number;
+  difficulty: DifficultyMode;
   state: GameState;
 }

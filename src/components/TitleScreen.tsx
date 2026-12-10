@@ -2,21 +2,25 @@ import React from 'react';
 import { getPortraitUrl } from '../data/characters';
 import { TITLE_BG_URL } from '../data/portraitAssets';
 import { CAMPAIGN_STAGES } from '../data/stages';
-import type { SaveSlotData } from '../engine/types';
+import type { DifficultyMode, SaveSlotData, StageGrade } from '../engine/types';
 
 interface TitleScreenProps {
   clearedStages: number[];
+  stageGrades: Record<number, StageGrade>;
   saveSlots: Record<string, SaveSlotData>;
+  difficulty: DifficultyMode;
   soundEnabled: boolean;
   onStartNewGame: () => void;
+  onOpenCampaignMap: () => void;
   onStartStage: (stageId: number) => void;
   onLoadSlot: (slot: SaveSlotData) => void;
+  onChangeDifficulty: (mode: DifficultyMode) => void;
   onOpenManual: () => void;
   onToggleSound: () => void;
 }
 
 const CAST_PREVIEW = [
-  { id: 'cassis', name: '카시스' },
+  { id: 'cassis', name: '카시스 9세' },
   { id: 'esk', name: '에스크' },
   { id: 'ryudas', name: '류더스' },
   { id: 'kariut', name: '카리우트' },
@@ -26,11 +30,15 @@ const CAST_PREVIEW = [
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   clearedStages,
+  stageGrades,
   saveSlots,
+  difficulty,
   soundEnabled,
   onStartNewGame,
+  onOpenCampaignMap,
   onStartStage,
   onLoadSlot,
+  onChangeDifficulty,
   onOpenManual,
   onToggleSound,
 }) => {
@@ -41,7 +49,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     <main
       className="title-screen"
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(10, 16, 25, 0.72) 0%, rgba(10, 16, 25, 0.42) 45%, rgba(9, 14, 22, 0.92) 100%), url("${TITLE_BG_URL}")`,
+        backgroundImage: `linear-gradient(180deg, rgba(10, 16, 25, 0.72) 0%, rgba(10, 16, 25, 0.42) 45%, rgba(9, 14, 22, 0.94) 100%), url("${TITLE_BG_URL}")`,
       }}
     >
       <header className="title-header">
@@ -59,18 +67,53 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </header>
 
       <section className="title-menu-box adf-panel" aria-label="메인 메뉴">
-        <button
-          id="btn-new-campaign"
-          className="adf-btn adf-btn-primary"
-          onClick={onStartNewGame}
-        >
-          ⚔ 새 캠페인 시작 (제1장부터)
-        </button>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <button
+            id="btn-new-campaign"
+            className="adf-btn adf-btn-primary"
+            onClick={onStartNewGame}
+          >
+            ⚔ 제1장 출격
+          </button>
+          <button
+            id="btn-campaign-map"
+            className="adf-btn adf-btn-gold"
+            onClick={onOpenCampaignMap}
+          >
+            🗺 캠페인 지도
+          </button>
+        </div>
+
+        {/* 난이도 선택 스위치 */}
+        <div className="difficulty-box">
+          <div className="difficulty-toggle" role="group" aria-label="난이도 선택">
+            <button
+              id="btn-diff-classic"
+              className={`diff-pill ${difficulty === 'classic' ? 'active' : ''}`}
+              onClick={() => onChangeDifficulty('classic')}
+            >
+              원작 정통 (1998)
+            </button>
+            <button
+              id="btn-diff-strategist"
+              className={`diff-pill ${difficulty === 'strategist' ? 'active' : ''}`}
+              onClick={() => onChangeDifficulty('strategist')}
+            >
+              전략가 표준 (완화)
+            </button>
+          </div>
+          <div className="difficulty-desc">
+            {difficulty === 'classic'
+              ? '원작 그대로의 가혹한 적 화력과 치밀한 지휘권 운용을 요구합니다.'
+              : '적 화력 16% 완화 · 아군 사기 회복 +3으로 서사를 쾌적하게 즐깁니다.'}
+          </div>
+        </div>
 
         {autoSave && (
           <button
             id="btn-continue-auto"
-            className="adf-btn adf-btn-gold"
+            className="adf-btn"
+            style={{ borderColor: 'var(--brass-mid)' }}
             onClick={() => onLoadSlot(autoSave)}
           >
             ↺ 자동 저장 이어하기 (제{autoSave.stageId}장 · {autoSave.turn}턴)
@@ -90,16 +133,17 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <div>
           <div
             style={{
-              fontSize: '0.75rem',
+              fontSize: '0.73rem',
               color: 'var(--text-secondary)',
               marginBottom: 4,
             }}
           >
-            캠페인 장 선택 (총 5스테이지 · 원작 7장 콰이러스 방위전 직후)
+            캠페인 장 바로 선택 (총 5장 · 원작 7장 콰이러스 방위전 직후)
           </div>
           <div className="title-stage-picker">
             {CAMPAIGN_STAGES.map((st) => {
               const isCleared = clearedStages.includes(st.id);
+              const grade = stageGrades[st.id];
               return (
                 <button
                   key={st.id}
@@ -110,7 +154,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 >
                   <span>{st.id}장</span>
                   <span style={{ fontSize: '0.62rem' }}>
-                    {isCleared ? '★완료' : '출격'}
+                    {grade ? `★${grade}` : isCleared ? '★완료' : '출격'}
                   </span>
                 </button>
               );

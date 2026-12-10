@@ -1,3 +1,4 @@
+import { getBattleShout } from '../data/characters';
 import { calculateEffectiveStats, manhattanDistance } from './commandAura';
 import {
   DIRECTION_VECTORS,
@@ -13,9 +14,11 @@ import type {
   CombatActionType,
   CombatPreview,
   CombatResult,
+  DifficultyMode,
   GridCoord,
   RelativeFacing,
   TerrainType,
+  WeatherType,
 } from './types';
 
 /** 공격자가 방어자 기준 정면/측면/후방 중 어느 쪽에 있는지 판정 */
@@ -36,12 +39,7 @@ export function getRelativeFacing(
 
 /**
  * 원작 마도병 사거리(바라보는 방향 전방 6칸 마름모/다이아몬드) 계산
- * - 거리 6: 폭 1 (|s| <= 0)
- * - 거리 5: 폭 3 (|s| <= 1)
- * - 거리 4: 폭 5 (|s| <= 2)
- * - 거리 3: 폭 7 (|s| <= 3)
- * - 거리 2: 폭 5 (|s| <= 2)
- * - 거리 1: 폭 3 (|s| <= 1)
+ * - 거리 6: 폭 1 / 거리 5: 폭 3 / 거리 4: 폭 5 / 거리 3: 폭 7 / 거리 2: 폭 5 / 거리 1: 폭 3 (총 24칸)
  */
 export function getMagicRangeTiles(
   caster: Pick<Battalion, 'x' | 'y' | 'facing'>,
@@ -81,7 +79,7 @@ export function isInMagicRange(
   return f >= 1 && f <= 6 && Math.abs(f - 3) + s <= 3;
 }
 
-/** 사격·일제사격 가능 타일 목록 (보병/중보병/용기병: 전방 1~2칸, 기병: 전방 1~2칸 + 좌우 1칸) */
+/** 사격·일제사격 가능 타일 목록 */
 export function getFireRangeTiles(
   unit: Pick<Battalion, 'x' | 'y' | 'facing' | 'unitClass'>,
   width: number,
@@ -96,7 +94,6 @@ export function getFireRangeTiles(
     { x: unit.x + fv.dx * 2, y: unit.y + fv.dy * 2 },
   ];
 
-  // 원작 규칙: 기병은 후방을 제외한 전방과 양옆 사격 가능
   if (unit.unitClass === 'cavalry') {
     candidates.push(
       { x: unit.x + rx, y: unit.y + ry },
@@ -133,6 +130,48 @@ export function getOverwatchTiles(
   );
 }
 
+/** 전장 전체의 적군 위협 범위(충전 마도병 즉사 구역 + 미충전 마도 구역 + 요격 사격 감시 구역) 산출 */
+export function getAllEnemyThreatTiles(
+  units: Battalion[],
+  width: number,
+  height: number
+): {
+  chargedMagic: GridCoord[];
+  pendingMagic: GridCoord[];
+  overwatch: GridCoord[];
+} {
+  const chargedSet = new Map<string, GridCoord>();
+  const pendingSet = new Map<string, GridCoord>();
+  const overwatchSet = new Map<string, GridCoord>();
+
+  for (const u of units) {
+    if (u.troops <= 0 || u.faction === 'quauda') continue;
+    if (u.unitClass === 'mage') {
+      const tiles = getMagicRangeTiles(u, width, height);
+      for (const t of tiles) {
+        const k = `${t.x},${t.y}`;
+        if (u.magicCharged) chargedSet.set(k, t);
+        else pendingSet.set(k, t);
+      }
+    } else if (
+      u.morale > 0 &&
+      u.ammo >= 1 &&
+      u.ap >= getFireApCost(u.unitClass, u.faction)
+    ) {
+      const tiles = getOverwatchTiles(u, width, height);
+      for (const t of tiles) {
+        overwatchSet.set(`${t.x},${t.y}`, t);
+      }
+    }
+  }
+
+  return {
+    chargedMagic: Array.from(chargedSet.values()),
+    pendingMagic: Array.from(pendingSet.values()),
+    overwatch: Array.from(overwatchSet.values()),
+  };
+}
+
 /** 전투 행동별 타격 가능 사거리 타일 목록 */
 export function getActionRangeTiles(
   unit: Battalion,
@@ -158,7 +197,6 @@ export function getActionRangeTiles(
       .map((d) => ({ x: unit.x + d.dx, y: unit.y + d.dy }))
       .filter((c) => c.x >= 0 && c.x < width && c.y >= 0 && c.y < height);
   }
-  // 백병전: 인접 4방향
   const dirs = [
     { dx: 0, dy: -1 },
     { dx: 1, dy: 0 },
@@ -196,7 +234,8 @@ export function previewCombat(
   defender: Battalion,
   actionType: CombatActionType,
   allUnits: Battalion[],
-  grid: TerrainType[][]
+  grid: TerrainType[][],
+  difficulty: DifficultyMode = 'classic'
 ): CombatPreview {
   const { apCost, ammoCost } = getCombatCost(attacker, actionType);
   const relativeFacing = getRelativeFacing(attacker, defender);
@@ -264,7 +303,6 @@ export function previewCombat(
       defender.unitClass === 'cavalry' &&
       relativeFacing === 'rear'
     ) {
-      // 원작 고유 전술 규칙: 보병은 기병의 후방에서 백병전을 걸 수 없음
       canExecute = false;
       blockedReason = '보병은 기병의 후방에서 백병전을 걸 수 없습니다 (원작 규칙).';
     }
@@ -277,15 +315,19 @@ export function previewCombat(
   const atkSpec = UNIT_CLASS_SPECS[attacker.unitClass];
   const defSpec = UNIT_CLASS_SPECS[defender.unitClass];
 
-  // 사기 계수 (중보병은 낮은 사기에서도 백병전 효율을 잘 유지함)
   const atkMoraleRatio = Math.max(0.15, Math.min(1.35, attacker.morale / 100));
   const atkMoraleFactor =
     atkSpec.lowMoraleResilience + (1 - atkSpec.lowMoraleResilience) * atkMoraleRatio;
   const defMoraleRatio = Math.max(0.08, Math.min(1.35, defender.morale / 100));
 
-  // 방향 보정 (측면·후방 기습 시 추가 위력)
   const flankingBonus =
     relativeFacing === 'rear' ? 1.45 : relativeFacing === 'side' ? 1.25 : 1.0;
+
+  // 난이도 보정 (전략가 모드에서는 적군 화력 0.84×, 원작 정통 모드는 1.0×)
+  const diffAtkMult =
+    difficulty === 'strategist' && attacker.faction !== 'quauda' ? 0.84 : 1.0;
+  const diffCounterMult =
+    difficulty === 'strategist' && defender.faction !== 'quauda' ? 0.85 : 1.0;
 
   let defTroopLoss = 0;
   let defMoraleLoss = 0;
@@ -293,7 +335,6 @@ export function previewCombat(
   let atkMoraleLoss = 0;
   let canCounter = false;
 
-  // 마도병은 극소 병력이라 일반 공격에도 사실상 일격 전멸 (원작 고증)
   const defenderIsFragileMage =
     defender.unitClass === 'mage' && defender.maxTroops <= 60;
 
@@ -306,7 +347,8 @@ export function previewCombat(
       atkSpec.firePower *
       (0.55 + 0.45 * atkMoraleRatio) *
       Math.sqrt(attacker.troops / 700) *
-      rangeFalloff;
+      rangeFalloff *
+      diffAtkMult;
 
     const defPower = Math.max(
       0.35,
@@ -314,7 +356,6 @@ export function previewCombat(
     );
 
     const ratio = (atkPower / defPower) * flankingBonus;
-    // 사격은 병력 손실보다 적 사기 붕괴에 특화 (일제사격은 사기 타격 대폭 강화)
     const baseTroopDmg = isVolley ? 95 : 48;
     const baseMoraleDmg = isVolley ? 34 : 18;
 
@@ -331,7 +372,8 @@ export function previewCombat(
       atkForm.attack.melee *
       atkSpec.meleePower *
       atkMoraleFactor *
-      (attacker.troops / 650);
+      (attacker.troops / 650) *
+      diffAtkMult;
 
     const defPower = Math.max(
       0.3,
@@ -340,7 +382,6 @@ export function previewCombat(
         (0.28 + 0.72 * defMoraleRatio)
     );
 
-    // 방어자 사기가 낮을수록 백병전 학살 피해가 기하급수적으로 상승 (원작 핵심 공식)
     const lowMoraleCrush =
       defender.morale <= 0
         ? 2.85
@@ -350,7 +391,6 @@ export function previewCombat(
             ? 1.45
             : 1.0;
 
-    // 기병 vs 보병 백병 시 정면에서는 기병 손실이 다소 크고 보병 사기 소폭 감소
     const cavVsInfPenalty =
       attacker.unitClass === 'cavalry' &&
       (defender.unitClass === 'infantry' || defender.unitClass === 'heavy_infantry') &&
@@ -358,7 +398,8 @@ export function previewCombat(
         ? 0.82
         : 1.0;
 
-    const ratio = (atkPower / defPower) * flankingBonus * lowMoraleCrush * cavVsInfPenalty;
+    const ratio =
+      (atkPower / defPower) * flankingBonus * lowMoraleCrush * cavVsInfPenalty;
     defTroopLoss = Math.round(165 * ratio);
     defMoraleLoss = Math.round(
       (attacker.troops > defender.troops * 1.35 ? 14 : 7) *
@@ -366,7 +407,6 @@ export function previewCombat(
         defForm.moraleDamageMult
     );
 
-    // 백병전 반격 판정 (방어자가 살아있고, 마도병이 아니며, 사기 > 0이고, 후방 기습이 아닐 때)
     const remainingDefTroops = Math.max(0, defender.troops - defTroopLoss);
     if (
       remainingDefTroops > 0 &&
@@ -376,17 +416,17 @@ export function previewCombat(
     ) {
       canCounter = true;
       const counterRatio =
-        (defEff.combinedMatrix.meleeAtk *
+        ((defEff.combinedMatrix.meleeAtk *
           defSpec.meleePower *
           (0.35 + 0.65 * defMoraleRatio) *
           (remainingDefTroops / 750)) /
-        Math.max(0.4, atkEff.combinedMatrix.meleeDef * atkForm.defense.front.melee);
+          Math.max(0.4, atkEff.combinedMatrix.meleeDef * atkForm.defense.front.melee)) *
+        diffCounterMult;
 
       const sideCounterPenalty = relativeFacing === 'side' ? 0.55 : 0.85;
       atkTroopLoss = Math.round(92 * counterRatio * sideCounterPenalty);
       atkMoraleLoss = Math.round(5 * counterRatio * sideCounterPenalty);
 
-      // 원작 6.2.1: 기병이 보병과 백병 시 기병 손실 증가
       if (attacker.unitClass === 'cavalry' && defender.unitClass === 'infantry') {
         atkTroopLoss = Math.round(atkTroopLoss * 1.28);
       }
@@ -395,13 +435,12 @@ export function previewCombat(
       }
     }
   } else if (actionType === 'grenade') {
-    // 용기병 척탄 돌격: 반격 불가 + 막대한 사기/병력 피해 (사기 반감 시 600~800 격멸)
     const lowMoraleBonus =
       defender.morale <= 20 ? 1.85 : defender.morale <= 55 ? 1.45 : 1.05;
     const atkPower =
-      atkEff.combinedMatrix.meleeAtk *
-      0.5 +
-      atkEff.combinedMatrix.fireAtk * 0.65;
+      (atkEff.combinedMatrix.meleeAtk * 0.5 +
+        atkEff.combinedMatrix.fireAtk * 0.65) *
+      diffAtkMult;
     const defPower = Math.max(
       0.4,
       (defEff.combinedMatrix.fireDef * defForm.defense[relativeFacing].fire +
@@ -413,8 +452,8 @@ export function previewCombat(
     defMoraleLoss = Math.round(48 * ratio * defForm.moraleDamageMult);
     canCounter = false;
   } else if (actionType === 'magic') {
-    // 마도병 충전 포격: 어떤 병종이든 300~450명 증발 + 사기 거의 전멸 (산개 진형으로 경감)
-    const atkPower = atkEff.combinedMatrix.magicAtk * atkForm.attack.magic;
+    const atkPower =
+      atkEff.combinedMatrix.magicAtk * atkForm.attack.magic * diffAtkMult;
     const defPower = Math.max(
       0.4,
       defEff.combinedMatrix.magicDef * defForm.defense[relativeFacing].magic
@@ -455,28 +494,49 @@ export function previewCombat(
   };
 }
 
-/** 실제 전투 실행 및 업데이트된 유닛 쌍 + 전투 결과 반환 */
+/** 실제 전투 실행 및 업데이트된 유닛 쌍 + 시네마틱 전투 결과 반환 */
 export function executeCombat(
   attacker: Battalion,
   defender: Battalion,
   actionType: CombatActionType,
   allUnits: Battalion[],
   grid: TerrainType[][],
-  isOverwatch = false
+  isOverwatch = false,
+  difficulty: DifficultyMode = 'classic',
+  weather: WeatherType = 'clear'
 ): {
   updatedAttacker: Battalion;
   updatedDefender: Battalion;
   result: CombatResult;
 } {
-  const preview = previewCombat(attacker, defender, actionType, allUnits, grid);
+  const preview = previewCombat(
+    attacker,
+    defender,
+    actionType,
+    allUnits,
+    grid,
+    difficulty
+  );
   const atkFacing = isOverwatch
     ? attacker.facing
     : getDirectionBetween(attacker, defender);
 
-  const defTroopsAfter = Math.max(0, defender.troops - preview.estimatedDefenderTroopLoss);
-  const defMoraleAfter = Math.max(0, defender.morale - preview.estimatedDefenderMoraleLoss);
-  const atkTroopsAfter = Math.max(0, attacker.troops - preview.estimatedAttackerTroopLoss);
-  const atkMoraleAfter = Math.max(0, attacker.morale - preview.estimatedAttackerMoraleLoss);
+  const defTroopsAfter = Math.max(
+    0,
+    defender.troops - preview.estimatedDefenderTroopLoss
+  );
+  const defMoraleAfter = Math.max(
+    0,
+    defender.morale - preview.estimatedDefenderMoraleLoss
+  );
+  const atkTroopsAfter = Math.max(
+    0,
+    attacker.troops - preview.estimatedAttackerTroopLoss
+  );
+  const atkMoraleAfter = Math.max(
+    0,
+    attacker.morale - preview.estimatedAttackerMoraleLoss
+  );
 
   const updatedAttacker: Battalion = {
     ...attacker,
@@ -496,15 +556,18 @@ export function executeCombat(
     ...defender,
     troops: defTroopsAfter,
     morale: defMoraleAfter,
-    // 피격 시 적 AI는 즉시 교전 각성 상태로 전환
     aiBehavior: defender.faction !== 'quauda' ? 'engaged' : defender.aiBehavior,
   };
+
+  const shoutText = getBattleShout(attacker.commanderId, actionType, isOverwatch);
 
   const result: CombatResult = {
     id: `combat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     actionType,
     isOverwatch,
     attackerId: attacker.id,
+    attackerCommanderId: attacker.commanderId,
+    attackerPortraitId: attacker.portraitId,
     attackerName: attacker.name,
     attackerFaction: attacker.faction,
     attackerClass: attacker.unitClass,
@@ -514,6 +577,8 @@ export function executeCombat(
     attackerMoraleBefore: attacker.morale,
     attackerMoraleAfter: atkMoraleAfter,
     defenderId: defender.id,
+    defenderCommanderId: defender.commanderId,
+    defenderPortraitId: defender.portraitId,
     defenderName: defender.name,
     defenderFaction: defender.faction,
     defenderClass: defender.unitClass,
@@ -527,15 +592,14 @@ export function executeCombat(
     attackerDestroyed: atkTroopsAfter <= 0,
     counterOccurred: preview.canCounter && preview.estimatedAttackerTroopLoss > 0,
     terrain: grid[defender.y]?.[defender.x] ?? 'plain',
+    weather,
+    shoutText,
   };
 
   return { updatedAttacker, updatedDefender, result };
 }
 
-/**
- * 이동 시 적군(또는 아군)의 대기 요격 사격(Overwatch) 발동 대상 탐색
- * - 사격 AP와 탄약을 남겨두고 대기 중인 적 대대의 전방(기병은 전방·좌우) 1칸에 진입 시 발동
- */
+/** 이동 시 대기 요격 사격(Overwatch) 발동 대상 탐색 */
 export function findOverwatchShooter(
   movingUnit: Battalion,
   dest: GridCoord,

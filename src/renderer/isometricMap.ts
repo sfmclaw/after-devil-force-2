@@ -8,8 +8,10 @@ import {
 import type {
   Battalion,
   Direction,
+  FieldPopup,
   Formation,
   GridCoord,
+  MoveAnimationState,
   MoveNode,
   TerrainType,
   WeatherType,
@@ -33,18 +35,23 @@ export interface MapRenderParams {
   units: Battalion[];
   weather: WeatherType;
   selectedUnitId: string | null;
+  selectedTile: GridCoord | null;
   reachableTiles: Map<string, MoveNode>;
   attackableTiles: GridCoord[];
   magicRangeTiles: GridCoord[];
   commandAuraTiles: GridCoord[];
+  threatChargedMagic: GridCoord[];
+  threatPendingMagic: GridCoord[];
+  threatOverwatch: GridCoord[];
   pendingTarget: GridCoord | null;
   pendingPath: GridCoord[];
+  moveAnim: MoveAnimationState | null;
+  fieldPopups: FieldPopup[];
   objectiveCastle?: GridCoord;
   protectCastle?: GridCoord;
   timeMs: number;
 }
 
-/** 격자 (gx, gy) 중심을 월드 픽셀 좌표로 변환 */
 export function gridToWorld(gx: number, gy: number): { wx: number; wy: number } {
   return {
     wx: (gx - gy) * (TILE_W / 2),
@@ -52,7 +59,6 @@ export function gridToWorld(gx: number, gy: number): { wx: number; wy: number } 
   };
 }
 
-/** 스크린(캔버스 CSS) 좌표를 격자 좌표로 역변환 */
 export function screenToGrid(
   sx: number,
   sy: number,
@@ -67,7 +73,6 @@ export function screenToGrid(
   return { x: gx, y: gy };
 }
 
-/** 특정 격자 좌표를 화면 중앙에 맞추는 카메라 오프셋 계산 */
 export function centerCameraOnTile(
   gx: number,
   gy: number,
@@ -86,69 +91,73 @@ const TERRAIN_PALETTE: Record<
   { top1: string; top2: string; sideL: string; sideR: string; stroke: string }
 > = {
   plain: {
-    top1: '#537247',
-    top2: '#44603a',
-    sideL: '#2f4328',
-    sideR: '#23321e',
-    stroke: '#364d2d',
+    top1: '#567549',
+    top2: '#435e38',
+    sideL: '#2d4126',
+    sideR: '#20301b',
+    stroke: '#38502f',
   },
   road: {
-    top1: '#9c8663',
-    top2: '#85704f',
+    top1: '#a28c68',
+    top2: '#877250',
     sideL: '#5c4c34',
-    sideR: '#473a27',
-    stroke: '#69583c',
+    sideR: '#463926',
+    stroke: '#6c5a3e',
   },
   forest: {
-    top1: '#355436',
-    top2: '#27422a',
-    sideL: '#1b301d',
-    sideR: '#132215',
-    stroke: '#213a23',
+    top1: '#355637',
+    top2: '#254028',
+    sideL: '#1a2e1c',
+    sideR: '#122114',
+    stroke: '#1e3821',
   },
   wasteland: {
-    top1: '#75685a',
-    top2: '#615447',
+    top1: '#7a6c5d',
+    top2: '#625447',
     sideL: '#443a31',
-    sideR: '#332b24',
-    stroke: '#52473c',
+    sideR: '#312922',
+    stroke: '#51463b',
   },
   snow: {
-    top1: '#cfdbe8',
-    top2: '#b3c4d6',
-    sideL: '#7a8ea6',
-    sideR: '#61748c',
-    stroke: '#94a9bf',
+    top1: '#d4e0ec',
+    top2: '#b2c4d8',
+    sideL: '#788ca4',
+    sideR: '#5d7087',
+    stroke: '#90a6bd',
   },
   water: {
-    top1: '#23527c',
-    top2: '#1a3f63',
-    sideL: '#112c47',
-    sideR: '#0c2036',
-    stroke: '#2d689c',
+    top1: '#235582',
+    top2: '#173e63',
+    sideL: '#0f2b45',
+    sideR: '#0a1e33',
+    stroke: '#2b6a9e',
   },
   bridge: {
-    top1: '#7c6550',
-    top2: '#68523f',
-    sideL: '#47382b',
-    sideR: '#362a20',
-    stroke: '#967c63',
+    top1: '#856c54',
+    top2: '#6b543f',
+    sideL: '#4a3a2b',
+    sideR: '#362a1f',
+    stroke: '#a68b6e',
   },
   castle: {
-    top1: '#868d99',
-    top2: '#6b727e',
-    sideL: '#4c525c',
-    sideR: '#393e47',
-    stroke: '#adb5c2',
+    top1: '#8b93a0',
+    top2: '#6b7380',
+    sideL: '#4b515c',
+    sideR: '#373c45',
+    stroke: '#b5becb',
   },
   depot: {
-    top1: '#b99f6d',
-    top2: '#9a8152',
+    top1: '#c4a872',
+    top2: '#9c8251',
     sideL: '#635133',
-    sideR: '#4d3e26',
-    stroke: '#d6b66f',
+    sideR: '#4c3e25',
+    stroke: '#e0bf75',
   },
 };
+
+function isRoadLike(t: TerrainType | undefined): boolean {
+  return t === 'road' || t === 'bridge' || t === 'castle' || t === 'depot';
+}
 
 /** 메인 아이소메트릭 쿼터뷰 전장 렌더링 */
 export function renderIsometricBattlefield(p: MapRenderParams): void {
@@ -156,17 +165,16 @@ export function renderIsometricBattlefield(p: MapRenderParams): void {
   const height = grid.length;
   const width = grid[0]?.length ?? 0;
 
-  // 배경 (90년대 전술 맵 특유의 짙은 군청·슬레이트 배경)
   const bgGrad = ctx.createRadialGradient(
     canvasWidth * 0.5,
     canvasHeight * 0.45,
     40,
     canvasWidth * 0.5,
     canvasHeight * 0.5,
-    Math.max(canvasWidth, canvasHeight) * 0.8
+    Math.max(canvasWidth, canvasHeight) * 0.85
   );
-  bgGrad.addColorStop(0, '#182434');
-  bgGrad.addColorStop(1, '#0a1019');
+  bgGrad.addColorStop(0, '#192638');
+  bgGrad.addColorStop(1, '#090f18');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
@@ -175,62 +183,104 @@ export function renderIsometricBattlefield(p: MapRenderParams): void {
   const auraSet = new Set(p.commandAuraTiles.map((c) => `${c.x},${c.y}`));
   const atkSet = new Set(p.attackableTiles.map((c) => `${c.x},${c.y}`));
   const magicSet = new Set(p.magicRangeTiles.map((c) => `${c.x},${c.y}`));
-  const unitByCoord = new Map<string, Battalion>();
-  for (const u of units) {
-    if (u.troops > 0) {
-      unitByCoord.set(`${u.x},${u.y}`, u);
-    }
-  }
+  const threatChargedSet = new Set(p.threatChargedMagic.map((c) => `${c.x},${c.y}`));
+  const threatPendingSet = new Set(p.threatPendingMagic.map((c) => `${c.x},${c.y}`));
+  const threatOwSet = new Set(p.threatOverwatch.map((c) => `${c.x},${c.y}`));
 
   ctx.save();
   ctx.translate(canvasWidth / 2 + camera.offsetX, canvasHeight / 2 + camera.offsetY);
   ctx.scale(camera.zoom, camera.zoom);
 
-  // 1) 아이소메트릭 깊이순(y+x 오름차순)으로 타일 + 지형 오브젝트 렌더링
+  // 1) 아이소메트릭 깊이순 지형 타일 & 오버레이 렌더링
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const terrain = grid[y][x];
       const { wx, wy } = gridToWorld(x, y);
       const key = `${x},${y}`;
 
-      drawTerrainTile(ctx, wx, wy, terrain, x, y, timeMs);
+      drawTerrainTile(ctx, wx, wy, terrain, grid, x, y, timeMs);
 
-      // 사단 지휘권 마름모 하이라이트 (은은한 금빛 테두리)
-      if (auraSet.has(key)) {
-        drawTileOverlay(ctx, wx, wy, 'rgba(232, 193, 102, 0.14)', 'rgba(242, 206, 114, 0.65)', 1.5);
+      // 적 위협 범위 오버레이 (충전 마도병 = 붉은 맥동 경고, 미충전 마도 = 보라, 요격 = 주황)
+      if (threatPendingSet.has(key)) {
+        drawTileOverlay(
+          ctx,
+          wx,
+          wy,
+          'rgba(148, 86, 232, 0.14)',
+          'rgba(176, 128, 255, 0.55)',
+          1.4
+        );
+      }
+      if (threatOwSet.has(key)) {
+        drawTileOverlay(
+          ctx,
+          wx,
+          wy,
+          'rgba(240, 152, 52, 0.14)',
+          'rgba(255, 178, 82, 0.6)',
+          1.5
+        );
+      }
+      if (threatChargedSet.has(key)) {
+        const pulse = 0.24 + 0.16 * Math.sin(timeMs * 0.01);
+        drawTileOverlay(
+          ctx,
+          wx,
+          wy,
+          `rgba(235, 52, 68, ${pulse})`,
+          '#ff5c6c',
+          2.4
+        );
       }
 
-      // 마도병 6칸 마름모 사거리 (원작 고증: 푸른색 사각형 테두리)
+      // 사단 지휘권 3칸 마름모
+      if (auraSet.has(key)) {
+        drawTileOverlay(
+          ctx,
+          wx,
+          wy,
+          'rgba(236, 196, 102, 0.14)',
+          'rgba(246, 212, 120, 0.68)',
+          1.6
+        );
+      }
+
+      // 마도병 6칸 마름모 사거리 (원작 고증: 푸른 사각 테두리)
       if (magicSet.has(key)) {
         drawTileOverlay(ctx, wx, wy, 'rgba(65, 138, 245, 0.22)', '#59b2ff', 2.2);
       }
 
-      // 이동 가능 타일 하이라이트
+      // 이동 가능 타일
       const moveNode = p.reachableTiles.get(key);
       if (moveNode) {
-        drawTileOverlay(ctx, wx, wy, 'rgba(46, 184, 178, 0.28)', '#5be8df', 1.8);
+        drawTileOverlay(ctx, wx, wy, 'rgba(46, 184, 178, 0.27)', '#5be8df', 1.8);
       }
 
-      // 공격 가능 타일 하이라이트
+      // 공격 가능 타일
       if (atkSet.has(key)) {
-        const pulse = 0.28 + 0.12 * Math.sin(timeMs * 0.008);
-        drawTileOverlay(ctx, wx, wy, `rgba(229, 64, 68, ${pulse})`, '#ff6b6b', 2.2);
+        const pulse = 0.28 + 0.13 * Math.sin(timeMs * 0.009);
+        drawTileOverlay(ctx, wx, wy, `rgba(229, 64, 68, ${pulse})`, '#ff6b6b', 2.3);
       }
 
-      // 목표 성채/방어 거점 강조 펄스
+      // 목표 성채 / 방어 거점 강조
       if (
         (p.objectiveCastle && p.objectiveCastle.x === x && p.objectiveCastle.y === y) ||
         (p.protectCastle && p.protectCastle.x === x && p.protectCastle.y === y)
       ) {
-        const pulse = 0.5 + 0.45 * Math.sin(timeMs * 0.005);
+        const pulse = 0.55 + 0.42 * Math.sin(timeMs * 0.005);
         drawTileOverlay(
           ctx,
           wx,
           wy,
           'rgba(245, 204, 92, 0.14)',
-          `rgba(255, 217, 102, ${pulse})`,
-          2.6
+          `rgba(255, 222, 112, ${pulse})`,
+          2.8
         );
+      }
+
+      // 빈 타일 지형 선택 커서
+      if (p.selectedTile && p.selectedTile.x === x && p.selectedTile.y === y) {
+        drawTileOverlay(ctx, wx, wy, 'rgba(255, 255, 255, 0.1)', 'rgba(255, 255, 255, 0.65)', 1.8);
       }
 
       // 2단계 탭 확정 대기 타깃 마커
@@ -240,7 +290,7 @@ export function renderIsometricBattlefield(p: MapRenderParams): void {
     }
   }
 
-  // 2) 이동 예상 경로 선 렌더링
+  // 2) 이동 예상 경로 선 + 화살촉
   if (p.pendingPath.length > 1) {
     ctx.save();
     ctx.beginPath();
@@ -255,27 +305,93 @@ export function renderIsometricBattlefield(p: MapRenderParams): void {
     ctx.lineJoin = 'round';
     ctx.setLineDash([8, 6]);
     ctx.stroke();
+
+    const endCoord = p.pendingPath[p.pendingPath.length - 1];
+    const endW = gridToWorld(endCoord.x, endCoord.y);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ffec8b';
+    ctx.beginPath();
+    ctx.arc(endW.wx, endW.wy, 5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
-  // 3) 깊이순으로 대대 유닛 렌더링 (지형 위에 입체적으로 서 있도록)
+  // 3) 대대 유닛 렌더링 (이동 트윈 애니메이션 보간 적용)
   const sortedUnits = units
     .filter((u) => u.troops > 0)
-    .sort((a, b) => a.x + a.y - (b.x + b.y) || a.y - b.y);
+    .map((u) => {
+      const pos = getAnimatedUnitGridPos(u, p.moveAnim, timeMs);
+      return { unit: u, gx: pos.x, gy: pos.y, isMoving: pos.moving };
+    })
+    .sort((a, b) => a.gx + a.gy - (b.gx + b.gy) || a.gy - b.gy);
 
-  for (const unit of sortedUnits) {
-    const { wx, wy } = gridToWorld(unit.x, unit.y);
-    const isSelected = unit.id === p.selectedUnitId;
-    const cmdStatus = findDivisionCommandStatus(unit, units);
-    drawBattalionSprite(ctx, wx, wy, unit, isSelected, cmdStatus.inAura, timeMs);
+  for (const item of sortedUnits) {
+    const { wx, wy } = gridToWorld(item.gx, item.gy);
+    const bounce = item.isMoving ? Math.abs(Math.sin(timeMs * 0.025)) * -4 : 0;
+    const isSelected = item.unit.id === p.selectedUnitId;
+    const cmdStatus = findDivisionCommandStatus(item.unit, units);
+    drawBattalionSprite(
+      ctx,
+      wx,
+      wy + bounce,
+      item.unit,
+      isSelected,
+      cmdStatus.inAura,
+      timeMs
+    );
+  }
+
+  // 4) 필드 부유 팝업 (병참 폭파, 요격 피해, 마력 충전 등)
+  for (const pop of p.fieldPopups) {
+    const age = timeMs - pop.createdAt;
+    if (age < 0 || age > 1500) continue;
+    const t = age / 1500;
+    const { wx, wy } = gridToWorld(pop.x, pop.y);
+    ctx.save();
+    ctx.globalAlpha = t < 0.7 ? 1 : (1 - t) / 0.3;
+    ctx.font = '900 13px "Noto Sans KR", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(8, 12, 18, 0.92)';
+    const py = wy - 36 - t * 28;
+    ctx.strokeText(pop.text, wx, py);
+    ctx.fillStyle = pop.color;
+    ctx.fillText(pop.text, wx, py);
+    ctx.restore();
   }
 
   ctx.restore();
 
-  // 4) 날씨 파티클 오버레이 (비/눈/안개)
+  // 5) 날씨 파티클 오버레이
   drawWeatherOverlay(ctx, canvasWidth, canvasHeight, p.weather, timeMs);
+}
 
-  void unitByCoord;
+function getAnimatedUnitGridPos(
+  unit: Battalion,
+  moveAnim: MoveAnimationState | null,
+  nowMs: number
+): { x: number; y: number; moving: boolean } {
+  if (!moveAnim || moveAnim.unitId !== unit.id || moveAnim.path.length < 2) {
+    return { x: unit.x, y: unit.y, moving: false };
+  }
+  const elapsed = nowMs - moveAnim.startedAt;
+  if (elapsed <= 0) {
+    return { x: moveAnim.path[0].x, y: moveAnim.path[0].y, moving: true };
+  }
+  if (elapsed >= moveAnim.durationMs) {
+    return { x: unit.x, y: unit.y, moving: false };
+  }
+  const segCount = moveAnim.path.length - 1;
+  const raw = (elapsed / moveAnim.durationMs) * segCount;
+  const idx = Math.min(segCount - 1, Math.floor(raw));
+  const frac = raw - idx;
+  const a = moveAnim.path[idx];
+  const b = moveAnim.path[idx + 1];
+  return {
+    x: a.x + (b.x - a.x) * frac,
+    y: a.y + (b.y - a.y) * frac,
+    moving: true,
+  };
 }
 
 function drawDiamondPath(
@@ -315,6 +431,7 @@ function drawTerrainTile(
   wx: number,
   wy: number,
   terrain: TerrainType,
+  grid: TerrainType[][],
   gx: number,
   gy: number,
   timeMs: number
@@ -322,8 +439,8 @@ function drawTerrainTile(
   const pal = TERRAIN_PALETTE[terrain];
   const hw = TILE_W / 2;
   const hh = TILE_H / 2;
-  const depth = terrain === 'water' ? 4 : terrain === 'castle' ? 14 : 9;
-  const lift = terrain === 'water' ? 4 : terrain === 'castle' ? -4 : 0;
+  const depth = terrain === 'water' ? 4 : terrain === 'castle' ? 15 : terrain === 'forest' ? 11 : 9;
+  const lift = terrain === 'water' ? 4 : terrain === 'castle' ? -4 : terrain === 'forest' ? -1.5 : 0;
   const cy = wy + lift;
 
   // 좌측 입체 측면
@@ -346,7 +463,7 @@ function drawTerrainTile(
   ctx.fillStyle = pal.sideR;
   ctx.fill();
 
-  // 상단 마름모 타일
+  // 상단 마름모
   const grad = ctx.createLinearGradient(wx - hw, cy - hh, wx + hw, cy + hh);
   grad.addColorStop(0, pal.top1);
   grad.addColorStop(1, pal.top2);
@@ -357,56 +474,102 @@ function drawTerrainTile(
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // 지형별 디테일 프롭
   const seed = (gx * 37 + gy * 17) % 10;
-  if (terrain === 'forest') {
+
+  if (terrain === 'plain') {
+    // 미세 고원 잔디 결
+    ctx.fillStyle = 'rgba(130, 172, 104, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(wx - 10 + seed * 1.8, cy + (seed % 3) * 2 - 2, 7, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (terrain === 'road') {
+    // 인접 도로 자동 연결 가도 렌더링
+    ctx.save();
+    ctx.strokeStyle = 'rgba(222, 198, 152, 0.45)';
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    const neighbors = [
+      { nx: gx, ny: gy - 1, ex: hw * 0.5, ey: -hh * 0.5 }, // N
+      { nx: gx + 1, ny: gy, ex: hw * 0.5, ey: hh * 0.5 }, // E
+      { nx: gx, ny: gy + 1, ex: -hw * 0.5, ey: hh * 0.5 }, // S
+      { nx: gx - 1, ny: gy, ex: -hw * 0.5, ey: -hh * 0.5 }, // W
+    ];
+    let connected = false;
+    for (const nb of neighbors) {
+      if (isRoadLike(grid[nb.ny]?.[nb.nx])) {
+        connected = true;
+        ctx.beginPath();
+        ctx.moveTo(wx, cy);
+        ctx.lineTo(wx + nb.ex, cy + nb.ey);
+        ctx.stroke();
+      }
+    }
+    if (!connected) {
+      ctx.beginPath();
+      ctx.arc(wx, cy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(222, 198, 152, 0.45)';
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (terrain === 'forest') {
     const offsets = [
-      { dx: -14, dy: -4, s: 0.9 },
-      { dx: 12, dy: -6, s: 0.85 },
-      { dx: 0, dy: 4, s: 1.0 },
+      { dx: -16, dy: -4, s: 0.9 },
+      { dx: 14, dy: -6, s: 0.88 },
+      { dx: -2, dy: 5, s: 1.04 },
     ];
     for (const t of offsets) {
-      drawPineTree(ctx, wx + t.dx, cy + t.dy, t.s);
+      drawPineTree(ctx, wx + t.dx, cy + t.dy, t.s, timeMs, gx + gy);
     }
-  } else if (terrain === 'road') {
-    ctx.fillStyle = 'rgba(230, 212, 175, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(wx + (seed - 5) * 1.4, cy, 8, 3.5, 0, 0, Math.PI * 2);
-    ctx.fill();
   } else if (terrain === 'water') {
-    const wave = Math.sin(timeMs * 0.003 + gx + gy) * 4;
-    ctx.strokeStyle = 'rgba(130, 200, 245, 0.35)';
-    ctx.lineWidth = 1.4;
+    const wave = Math.sin(timeMs * 0.0032 + gx * 0.9 + gy * 0.7) * 5;
+    ctx.strokeStyle = 'rgba(135, 208, 250, 0.4)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(wx - 14 + wave, cy - 2);
-    ctx.lineTo(wx - 2 + wave, cy - 2);
+    ctx.moveTo(wx - 16 + wave, cy - 3);
+    ctx.lineTo(wx - 3 + wave, cy - 3);
     ctx.moveTo(wx + 2 - wave, cy + 5);
-    ctx.lineTo(wx + 15 - wave, cy + 5);
+    ctx.lineTo(wx + 16 - wave, cy + 5);
     ctx.stroke();
   } else if (terrain === 'bridge') {
-    ctx.strokeStyle = '#c4a682';
-    ctx.lineWidth = 2;
+    // 군용 철교 상판·난간 트러스
+    ctx.strokeStyle = '#d1b58e';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(wx - 22, cy - 10);
-    ctx.lineTo(wx + 22, cy + 12);
-    ctx.moveTo(wx - 22, cy + 10);
-    ctx.lineTo(wx + 22, cy - 12);
+    ctx.moveTo(wx - 24, cy - 11);
+    ctx.lineTo(wx + 24, cy + 12);
+    ctx.moveTo(wx - 24, cy + 11);
+    ctx.lineTo(wx + 24, cy - 12);
     ctx.stroke();
+    ctx.strokeStyle = '#3b2e22';
+    ctx.lineWidth = 1.2;
+    for (let k = -12; k <= 12; k += 8) {
+      ctx.beginPath();
+      ctx.moveTo(wx + k - 6, cy + k * 0.5 + 3);
+      ctx.lineTo(wx + k + 6, cy + k * 0.5 - 3);
+      ctx.stroke();
+    }
   } else if (terrain === 'snow') {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.beginPath();
-    ctx.ellipse(wx - 10 + seed, cy - 2, 10, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(wx - 10 + seed * 1.4, cy - 2, 12, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (terrain === 'wasteland') {
     ctx.fillStyle = '#473e36';
     ctx.beginPath();
-    ctx.moveTo(wx - 12, cy + 2);
-    ctx.lineTo(wx - 6, cy - 6);
+    ctx.moveTo(wx - 14, cy + 3);
+    ctx.lineTo(wx - 7, cy - 7);
     ctx.lineTo(wx + 2, cy + 3);
     ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = '#5c5249';
+    ctx.beginPath();
+    ctx.moveTo(wx + 8, cy + 5);
+    ctx.lineTo(wx + 13, cy - 2);
+    ctx.lineTo(wx + 18, cy + 5);
+    ctx.closePath();
+    ctx.fill();
   } else if (terrain === 'castle') {
-    drawCastleFortress(ctx, wx, cy);
+    drawCastleFortress(ctx, wx, cy, timeMs);
   } else if (terrain === 'depot') {
     drawSupplyDepot(ctx, wx, cy, timeMs);
   }
@@ -416,32 +579,32 @@ function drawPineTree(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  scale: number
+  scale: number,
+  timeMs: number,
+  seed: number
 ): void {
+  const sway = Math.sin(timeMs * 0.002 + seed) * 0.9;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
-  // 그림자
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
   ctx.beginPath();
-  ctx.ellipse(2, 2, 8, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(2, 2, 8.5, 4, 0, 0, Math.PI * 2);
   ctx.fill();
-  // 줄기
   ctx.fillStyle = '#4a3423';
   ctx.fillRect(-1.5, -4, 3, 6);
-  // 2단 침엽수 잎
-  ctx.fillStyle = '#1f3e24';
+  ctx.fillStyle = '#1c3b22';
   ctx.beginPath();
-  ctx.moveTo(0, -20);
-  ctx.lineTo(9, -6);
-  ctx.lineTo(-9, -6);
+  ctx.moveTo(sway * 0.5, -20);
+  ctx.lineTo(9.5, -6);
+  ctx.lineTo(-9.5, -6);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#2d5932';
+  ctx.fillStyle = '#2d5c34';
   ctx.beginPath();
-  ctx.moveTo(0, -25);
-  ctx.lineTo(7, -12);
-  ctx.lineTo(-7, -12);
+  ctx.moveTo(sway, -26);
+  ctx.lineTo(7.5, -12);
+  ctx.lineTo(-7.5, -12);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -450,41 +613,46 @@ function drawPineTree(
 function drawCastleFortress(
   ctx: CanvasRenderingContext2D,
   wx: number,
-  wy: number
+  wy: number,
+  timeMs: number
 ): void {
+  const wave = Math.sin(timeMs * 0.006) * 2.5;
   ctx.save();
   ctx.translate(wx, wy);
-  // 성벽 본체
-  ctx.fillStyle = '#6d7582';
-  ctx.strokeStyle = '#242933';
+  ctx.fillStyle = '#6c7482';
+  ctx.strokeStyle = '#212630';
   ctx.lineWidth = 1.4;
-  ctx.fillRect(-18, -22, 36, 18);
-  ctx.strokeRect(-18, -22, 36, 18);
-  // 좌우 망루
+  ctx.fillRect(-19, -22, 38, 19);
+  ctx.strokeRect(-19, -22, 38, 19);
+  // 성벽 흉벽 요철
+  ctx.fillStyle = '#9aa3b2';
+  for (let bx = -16; bx <= 12; bx += 7) {
+    ctx.fillRect(bx, -26, 4.5, 4);
+  }
   ctx.fillStyle = '#8b94a3';
-  ctx.fillRect(-22, -28, 10, 24);
-  ctx.strokeRect(-22, -28, 10, 24);
-  ctx.fillRect(12, -28, 10, 24);
-  ctx.strokeRect(12, -28, 10, 24);
+  ctx.fillRect(-23, -30, 10, 27);
+  ctx.strokeRect(-23, -30, 10, 27);
+  ctx.fillRect(13, -30, 10, 27);
+  ctx.strokeRect(13, -30, 10, 27);
   // 성문 아치
-  ctx.fillStyle = '#232833';
+  ctx.fillStyle = '#1f242e';
   ctx.beginPath();
-  ctx.arc(0, -4, 6, Math.PI, 0);
-  ctx.lineTo(6, -4);
-  ctx.lineTo(-6, -4);
+  ctx.arc(0, -3, 6.5, Math.PI, 0);
+  ctx.lineTo(6.5, -3);
+  ctx.lineTo(-6.5, -3);
   ctx.fill();
-  // 성채 깃발
-  ctx.strokeStyle = '#e8c468';
-  ctx.lineWidth = 1.6;
+  // 펄럭이는 요새 깃발
+  ctx.strokeStyle = '#edd08c';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.moveTo(0, -22);
-  ctx.lineTo(0, -37);
+  ctx.lineTo(0, -39);
   ctx.stroke();
-  ctx.fillStyle = '#e5b84b';
+  ctx.fillStyle = '#e8ba4f';
   ctx.beginPath();
-  ctx.moveTo(0, -37);
-  ctx.lineTo(11, -33);
-  ctx.lineTo(0, -29);
+  ctx.moveTo(0, -39);
+  ctx.quadraticCurveTo(6, -37 + wave, 13, -35);
+  ctx.lineTo(0, -30);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -499,26 +667,30 @@ function drawSupplyDepot(
   ctx.save();
   ctx.translate(wx, wy);
   // 보급 텐트
-  ctx.fillStyle = '#dfd3b4';
+  ctx.fillStyle = '#e5d9bc';
   ctx.strokeStyle = '#4f3f26';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(0, -22);
-  ctx.lineTo(16, -6);
-  ctx.lineTo(12, 4);
-  ctx.lineTo(-12, 4);
-  ctx.lineTo(-16, -6);
+  ctx.moveTo(0, -23);
+  ctx.lineTo(17, -6);
+  ctx.lineTo(13, 4);
+  ctx.lineTo(-13, 4);
+  ctx.lineTo(-17, -6);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // 천막 중앙선
   ctx.beginPath();
-  ctx.moveTo(0, -22);
+  ctx.moveTo(0, -23);
   ctx.lineTo(0, 4);
   ctx.stroke();
-  // 목표 펄스 링
-  const r = 16 + Math.sin(timeMs * 0.007) * 3;
-  ctx.strokeStyle = '#ffcf54';
+  // 모닥불 & 목표 펄스 링
+  const flame = 3 + Math.sin(timeMs * 0.015) * 1.3;
+  ctx.fillStyle = '#ff9d3b';
+  ctx.beginPath();
+  ctx.arc(-14, 1, flame, 0, Math.PI * 2);
+  ctx.fill();
+  const r = 17 + Math.sin(timeMs * 0.007) * 3;
+  ctx.strokeStyle = '#ffd257';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.ellipse(0, -2, r, r * 0.5, 0, 0, Math.PI * 2);
@@ -526,7 +698,6 @@ function drawSupplyDepot(
   ctx.restore();
 }
 
-/** 방향에 따른 아이소메트릭 전방 단위 벡터 (화면 기준) */
 function getIsoFacingVector(facing: Direction): { vx: number; vy: number } {
   switch (facing) {
     case 'N':
@@ -540,42 +711,41 @@ function getIsoFacingVector(facing: Direction): { vx: number; vy: number } {
   }
 }
 
-/** 진형별 대대 미니 병사 배치 오프셋 */
 function getFormationOffsets(formation: Formation): Array<{ dx: number; dy: number }> {
   switch (formation) {
     case 'line':
       return [
-        { dx: -16, dy: -4 },
-        { dx: -8, dy: -2 },
+        { dx: -17, dy: -4 },
+        { dx: -8.5, dy: -2 },
         { dx: 0, dy: 0 },
-        { dx: 8, dy: 2 },
-        { dx: 16, dy: 4 },
+        { dx: 8.5, dy: 2 },
+        { dx: 17, dy: 4 },
       ];
     case 'column':
       return [
-        { dx: -4, dy: -11 },
-        { dx: 4, dy: -9 },
-        { dx: -4, dy: -3 },
-        { dx: 4, dy: -1 },
-        { dx: -4, dy: 5 },
-        { dx: 4, dy: 7 },
+        { dx: -4.5, dy: -11 },
+        { dx: 4.5, dy: -9 },
+        { dx: -4.5, dy: -3 },
+        { dx: 4.5, dy: -1 },
+        { dx: -4.5, dy: 5 },
+        { dx: 4.5, dy: 7 },
       ];
     case 'skirmish':
       return [
-        { dx: -16, dy: -8 },
-        { dx: 14, dy: -9 },
-        { dx: -2, dy: -2 },
-        { dx: -15, dy: 6 },
-        { dx: 15, dy: 7 },
+        { dx: -17, dy: -8 },
+        { dx: 15, dy: -9 },
+        { dx: -1, dy: -2 },
+        { dx: -16, dy: 6 },
+        { dx: 16, dy: 7 },
       ];
     case 'wedge':
       return [
         { dx: 0, dy: -11 },
         { dx: -9, dy: -4 },
         { dx: 9, dy: -4 },
-        { dx: -16, dy: 4 },
+        { dx: -17, dy: 4 },
         { dx: 0, dy: 3 },
-        { dx: 16, dy: 4 },
+        { dx: 17, dy: 4 },
       ];
     case 'square':
     default:
@@ -589,14 +759,6 @@ function getFormationOffsets(formation: Formation): Array<{ dx: number; dy: numb
   }
 }
 
-/**
- * 원작 그대로의 대대 유닛 마커 렌더링
- * - 진형에 따라 정렬된 3D풍 소형 병사 편대
- * - 전방 방향 화살표
- * - 병종명 태그 (INFANTRY / HEAVY INF / CAVALRY / DRAGOON / MAGE)
- * - 사단 지휘권 2줄 띠: 영향권 내 = 빨강+노랑, 영향권 외 = 파랑+흰색 (원작 100% 고증!)
- * - 병력 숫자 & 사기 4단계 컬러 게이지
- */
 function drawBattalionSprite(
   ctx: CanvasRenderingContext2D,
   wx: number,
@@ -612,38 +774,37 @@ function drawBattalionSprite(
   ctx.save();
   ctx.translate(wx, wy);
 
-  // 선택 링
   if (isSelected) {
     const pulse = 1 + Math.sin(timeMs * 0.008) * 0.05;
     ctx.strokeStyle = '#ffe57f';
     ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.ellipse(0, 1, 34 * pulse, 17 * pulse, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 1, 36 * pulse, 18 * pulse, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   // 마도병 충전 완료 마법진 오라
   if (unit.unitClass === 'mage' && unit.magicCharged) {
-    const rot = timeMs * 0.003;
+    const rot = timeMs * 0.004;
     ctx.save();
-    ctx.strokeStyle = '#9e7bff';
-    ctx.fillStyle = 'rgba(130, 88, 255, 0.24)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#a884ff';
+    ctx.fillStyle = 'rgba(130, 88, 255, 0.28)';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.ellipse(0, -1, 28, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -1, 30, 15, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(Math.cos(rot) * 20, Math.sin(rot) * 10 - 4, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#e8d9ff';
+    ctx.arc(Math.cos(rot) * 22, Math.sin(rot) * 11 - 4, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#f0e6ff';
     ctx.fill();
     ctx.restore();
   }
 
-  // 방향 화살표 (바라보는 정면 표시)
+  // 전방 방향 화살표
   ctx.save();
-  const ax = fv.vx * 28;
-  const ay = fv.vy * 28;
+  const ax = fv.vx * 30;
+  const ay = fv.vy * 30;
   ctx.fillStyle = isSelected ? '#ffeb85' : factionMeta.accentColor;
   ctx.strokeStyle = '#0d1117';
   ctx.lineWidth = 1.4;
@@ -656,7 +817,7 @@ function drawBattalionSprite(
   ctx.stroke();
   ctx.restore();
 
-  // 진형별 3D풍 소형 병사 뭉치 렌더링
+  // 진형별 3D풍 소형 병사 뭉치
   const offsets =
     unit.unitClass === 'mage'
       ? [
@@ -678,14 +839,34 @@ function drawBattalionSprite(
     );
   }
 
-  // === 원작 고증 하단 유닛 정보 바 (병종명 + 지휘권 2줄 띠 + 병력/사기) ===
+  // 사단 직영대대(★)에는 펄럭이는 사단 군기 표시!
+  if (unit.isDivisionHQ) {
+    const flutter = Math.sin(timeMs * 0.007 + unit.x) * 2;
+    ctx.strokeStyle = '#ecd08c';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-14, -4);
+    ctx.lineTo(-14, -27);
+    ctx.stroke();
+    ctx.fillStyle = factionMeta.primaryColor;
+    ctx.strokeStyle = '#ecd08c';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-14, -27);
+    ctx.quadraticCurveTo(-8, -26 + flutter, -2, -24);
+    ctx.lineTo(-14, -19);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // === 원작 고증 하단 유닛 명판 ===
   const badgeW = 58;
   const badgeH = 20;
   const bx = -badgeW / 2;
   const by = 4;
 
-  // 명판 배경
-  ctx.fillStyle = 'rgba(11, 16, 25, 0.9)';
+  ctx.fillStyle = 'rgba(11, 16, 25, 0.92)';
   ctx.fillRect(bx, by, badgeW, badgeH);
   ctx.strokeStyle = unit.isObjectiveTarget
     ? '#ff5e62'
@@ -695,30 +876,28 @@ function drawBattalionSprite(
   ctx.lineWidth = unit.isObjectiveTarget || isSelected ? 1.6 : 1;
   ctx.strokeRect(bx, by, badgeW, badgeH);
 
-  // 병종명 텍스트 (예: INFANTRY)
   ctx.fillStyle = '#eef4ff';
   ctx.font = 'bold 7.2px monospace';
   ctx.textAlign = 'center';
   ctx.fillText(UNIT_CLASS_SPECS[unit.unitClass].tag, 0, by + 7);
 
-  // 원작 100% 고증: 병종명 바로 아래 사단 지휘권 2줄 띠
-  // 영향권 내 = 빨강 + 노랑 / 영향권 외 = 파랑 + 흰색
+  // 원작 100% 고증 사단 지휘권 2줄 띠 (빨강+노랑 / 파랑+흰색)
   ctx.fillStyle = inCommandAura ? '#e03c3c' : '#3a7ce8';
   ctx.fillRect(bx + 2, by + 8.8, badgeW - 4, 1.7);
   ctx.fillStyle = inCommandAura ? '#f5d442' : '#edf4ff';
   ctx.fillRect(bx + 2, by + 10.7, badgeW - 4, 1.7);
 
-  // 사기 4단계 컬러 게이지 + 병력 숫자
+  // 사기 4단계 컬러 게이지
   const moraleRatio = Math.max(0, Math.min(1, unit.morale / 100));
   ctx.fillStyle = '#1f2836';
   ctx.fillRect(bx + 2, by + 13.8, badgeW - 4, 4.4);
   ctx.fillStyle = getMoraleColor(unit.morale);
   ctx.fillRect(bx + 2, by + 13.8, (badgeW - 4) * moraleRatio, 4.4);
 
-  // 병력 수 (좌측 상단 소형 캡슐)
-  ctx.fillStyle = 'rgba(12, 18, 28, 0.88)';
+  // 병력 수 캡슐
+  ctx.fillStyle = 'rgba(12, 18, 28, 0.9)';
   ctx.fillRect(-23, -27, 46, 11.5);
-  ctx.strokeStyle = factionMeta.primaryColor;
+  ctx.strokeStyle = unit.isObjectiveTarget ? '#ff6b6b' : factionMeta.primaryColor;
   ctx.lineWidth = 1;
   ctx.strokeRect(-23, -27, 46, 11.5);
   ctx.fillStyle = '#ffffff';
@@ -727,7 +906,7 @@ function drawBattalionSprite(
   const hqPrefix = unit.isDivisionHQ ? '★' : '';
   ctx.fillText(`${hqPrefix}${unit.troops}`, 0, -18.5);
 
-  // 진형 약칭 배지 (우측 상단)
+  // 진형 약칭 배지
   ctx.fillStyle = 'rgba(20, 29, 43, 0.92)';
   ctx.fillRect(15, -15, 18, 10);
   ctx.fillStyle = '#e8c468';
@@ -756,33 +935,27 @@ function drawMiniSoldier(
 ): void {
   ctx.save();
   ctx.translate(x, y);
-  if (routed) ctx.globalAlpha = 0.6;
+  if (routed) ctx.globalAlpha = 0.55;
 
-  // 바닥 그림자
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
   ctx.beginPath();
   ctx.ellipse(0, 5, 5, 2.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   if (unitClass === 'cavalry' || unitClass === 'dragoon') {
-    // 군마 몸통
-    ctx.fillStyle = unitClass === 'dragoon' ? '#4a5568' : '#7a4b2a';
+    ctx.fillStyle = unitClass === 'dragoon' ? '#49566b' : '#7a4b2a';
     ctx.fillRect(-5, -2, 10, 5);
-    // 용기병 장갑판
     if (unitClass === 'dragoon') {
-      ctx.fillStyle = '#c8d4e3';
+      ctx.fillStyle = '#cdd9e8';
       ctx.fillRect(-4, -2, 8, 2.5);
     }
-    // 기수 상체
     ctx.fillStyle = primaryColor;
     ctx.fillRect(-2.5, -8, 5, 6);
-    // 투구/머리
     ctx.fillStyle = accentColor;
     ctx.beginPath();
     ctx.arc(0, -10, 2.6, 0, Math.PI * 2);
     ctx.fill();
   } else if (unitClass === 'mage') {
-    // 마도사 로브
     ctx.fillStyle = '#3a2b69';
     ctx.beginPath();
     ctx.moveTo(0, -10);
@@ -790,7 +963,6 @@ function drawMiniSoldier(
     ctx.lineTo(-4.5, 4);
     ctx.closePath();
     ctx.fill();
-    // 지팡이 & 마력구
     ctx.strokeStyle = '#d9bc75';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -801,23 +973,19 @@ function drawMiniSoldier(
     ctx.beginPath();
     ctx.arc(4, -12, 2, 0, Math.PI * 2);
     ctx.fill();
-    // 머리
     ctx.fillStyle = '#f2d9c2';
     ctx.beginPath();
     ctx.arc(0, -11, 2.3, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // 보병 / 중보병
     ctx.fillStyle = primaryColor;
     ctx.fillRect(-3, -7, 6, 9);
     if (unitClass === 'heavy_infantry') {
-      // 중보병 철갑 흉갑 & 방패
-      ctx.fillStyle = '#b9c6d6';
+      ctx.fillStyle = '#c4d1e0';
       ctx.fillRect(-3.5, -6, 7, 4);
       ctx.fillStyle = accentColor;
       ctx.fillRect(2, -6, 2.6, 7);
     } else {
-      // 머스킷 소총
       ctx.strokeStyle = '#d4dae3';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -825,7 +993,6 @@ function drawMiniSoldier(
       ctx.lineTo(6, -10);
       ctx.stroke();
     }
-    // 머리/군모
     ctx.fillStyle = '#f0d4bc';
     ctx.beginPath();
     ctx.arc(0, -9.5, 2.3, 0, Math.PI * 2);
@@ -850,7 +1017,7 @@ function drawWeatherOverlay(
   if (weather === 'rain') {
     ctx.strokeStyle = 'rgba(175, 210, 245, 0.28)';
     ctx.lineWidth = 1.2;
-    const count = 48;
+    const count = 52;
     for (let i = 0; i < count; i++) {
       const rx = ((i * 73 + timeMs * 0.18) % (w + 80)) - 40;
       const ry = ((i * 97 + timeMs * 0.55) % (h + 80)) - 40;
@@ -860,10 +1027,12 @@ function drawWeatherOverlay(
       ctx.stroke();
     }
   } else if (weather === 'snow') {
-    ctx.fillStyle = 'rgba(235, 245, 255, 0.58)';
-    const count = 44;
+    ctx.fillStyle = 'rgba(235, 245, 255, 0.6)';
+    const count = 48;
     for (let i = 0; i < count; i++) {
-      const sx = ((i * 89 + Math.sin(timeMs * 0.001 + i) * 24 + timeMs * 0.03) % (w + 40)) - 20;
+      const sx =
+        ((i * 89 + Math.sin(timeMs * 0.001 + i) * 24 + timeMs * 0.03) % (w + 40)) -
+        20;
       const sy = ((i * 61 + timeMs * 0.08) % (h + 40)) - 20;
       const r = 1.4 + (i % 3) * 0.7;
       ctx.beginPath();
@@ -873,9 +1042,9 @@ function drawWeatherOverlay(
   } else if (weather === 'fog') {
     const shift = Math.sin(timeMs * 0.0005) * 40;
     const fogGrad = ctx.createLinearGradient(0, 0, w, h);
-    fogGrad.addColorStop(0, 'rgba(180, 198, 210, 0.12)');
+    fogGrad.addColorStop(0, 'rgba(180, 198, 210, 0.13)');
     fogGrad.addColorStop(0.5, 'rgba(200, 215, 224, 0.04)');
-    fogGrad.addColorStop(1, 'rgba(160, 182, 198, 0.16)');
+    fogGrad.addColorStop(1, 'rgba(160, 182, 198, 0.17)');
     ctx.fillStyle = fogGrad;
     ctx.fillRect(shift * 0.2, 0, w, h);
   }

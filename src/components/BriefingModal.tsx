@@ -1,16 +1,18 @@
 import React from 'react';
-import type { StageDefinition } from '../engine/types';
+import type { DifficultyMode, StageDefinition } from '../engine/types';
 
 interface BriefingModalProps {
   stage: StageDefinition;
+  difficulty: DifficultyMode;
   onStartBattle: () => void;
-  onBackToTitle: () => void;
+  onBackToMap: () => void;
 }
 
 export const BriefingModal: React.FC<BriefingModalProps> = ({
   stage,
+  difficulty,
   onStartBattle,
-  onBackToTitle,
+  onBackToMap,
 }) => {
   const playerCount = stage.initialUnits.filter((u) => u.faction === 'quauda').length;
   const enemyCount = stage.initialUnits.filter((u) => u.faction !== 'quauda').length;
@@ -20,8 +22,9 @@ export const BriefingModal: React.FC<BriefingModalProps> = ({
       <div className="sheet-modal adf-panel">
         <div className="sheet-header">
           <div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-              {stage.dateText} · {stage.locationText}
+            <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
+              {stage.dateText} · {stage.locationText} ·{' '}
+              {difficulty === 'classic' ? '원작 정통' : '전략가 표준'}
             </div>
             <h2 className="sheet-title">
               {stage.chapterLabel}: {stage.title}
@@ -29,11 +32,12 @@ export const BriefingModal: React.FC<BriefingModalProps> = ({
           </div>
           <span
             style={{
-              fontSize: '0.74rem',
+              fontSize: '0.72rem',
               padding: '3px 8px',
               borderRadius: 4,
               background: 'var(--quauda-soft)',
               border: '1px solid var(--quauda)',
+              whiteSpace: 'nowrap',
             }}
           >
             {stage.subtitle}
@@ -92,14 +96,14 @@ export const BriefingModal: React.FC<BriefingModalProps> = ({
           }}
         >
           <div style={{ color: 'var(--brass-bright)', fontWeight: 700, marginBottom: 4 }}>
-            ★ 에스크 참모의 작전 지침 (출격: 아군 {playerCount}대대 vs 적군 {enemyCount}대대)
+            ★ 에스크 참모의 작전 지침 (아군 {playerCount}대대 vs 적군 {enemyCount}대대 · S등급: {stage.parTurns}턴·무손실)
           </div>
           {stage.tacticalHint}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-          <button className="adf-btn" onClick={onBackToTitle}>
-            ← 타이틀로
+          <button className="adf-btn" onClick={onBackToMap}>
+            ← 전략 지도
           </button>
           <button
             id="btn-start-battle"

@@ -21,6 +21,7 @@ import {
 import type {
   Battalion,
   CombatResult,
+  DifficultyMode,
   Formation,
   GridCoord,
   StageDefinition,
@@ -33,20 +34,15 @@ export interface AiStepOutcome {
   combats: CombatResult[];
   logs: string[];
   movedTo?: GridCoord;
+  movedPath?: GridCoord[];
 }
 
-/**
- * 원작 특유의 순차 진격 + 교전 트리거 AI (단일 적 대대 1회 행동 처리)
- * - 사기가 0이면 제자리에서 방어 태세 유지 (원작 전술 재현)
- * - 마도병: 충전 상태이고 사거리 내 적이 있으면 즉시 마법 포격, 사거리 내 적이 있으면 충전
- * - 일반 병과: aggroRange 내에 아군이 없으면 목표(성채/아군 본대)를 향해 1~2칸씩 순차 진격,
- *   접근하거나 피격되면 'engaged' 상태로 각성하여 사격→진형전환→백병 돌격 수행
- */
 export function executeSingleEnemyUnitTurn(
   unitId: string,
   allUnits: Battalion[],
   grid: TerrainType[][],
-  stage: StageDefinition
+  stage: StageDefinition,
+  difficulty: DifficultyMode = 'classic'
 ): AiStepOutcome {
   let units = allUnits.map((u) => ({ ...u }));
   const combats: CombatResult[] = [];
@@ -67,13 +63,11 @@ export function executeSingleEnemyUnitTurn(
     return { unitId, units, combats, logs };
   }
 
-  // 사기 0 부대는 사실상 전투 불능
   if (unit.morale <= 0) {
     replaceUnit({ ...unit, actedThisTurn: true });
     return { unitId, units, combats, logs };
   }
 
-  // 가장 가까운 아군 탐색 및 교전 각성 판정
   let nearestPlayer = playerUnits[0];
   let nearestDist = manhattanDistance(unit, nearestPlayer);
   for (const p of playerUnits) {
@@ -89,9 +83,6 @@ export function executeSingleEnemyUnitTurn(
     replaceUnit(unit);
   }
 
-  const width = grid[0]?.length ?? 0;
-  const height = grid.length;
-
   // === 1) 마도병 전용 AI ===
   if (unit.unitClass === 'mage') {
     if (unit.magicCharged && unit.ap >= MAGIC_CAST_AP_COST) {
@@ -105,7 +96,10 @@ export function executeSingleEnemyUnitTurn(
           targetInRange,
           'magic',
           units,
-          grid
+          grid,
+          false,
+          difficulty,
+          stage.weather
         );
         replaceUnit(updatedAttacker);
         replaceUnit(updatedDefender);
@@ -115,11 +109,10 @@ export function executeSingleEnemyUnitTurn(
         );
         unit = getUnit(unitId)!;
         replaceUnit({ ...unit, actedThisTurn: true });
-        return { unitId, units, combats, logs };
+        return { unitId, units, combats, logs, movedTo: { x: unit.x, y: unit.y } };
       }
     }
 
-    // 적에게 바라보는 방향을 맞추고 사거리 안에 있으면 충전
     const bestDir = getDirectionBetween(unit, nearestPlayer);
     const turnedCandidate = { ...unit, facing: bestDir };
     if (
@@ -136,12 +129,19 @@ export function executeSingleEnemyUnitTurn(
       };
       replaceUnit(unit);
       logs.push(`⚠ ${unit.name}이(가) 전방 마법 포격을 위해 마력을 충전합니다!`);
-      return { unitId, units, combats, logs };
+      return { unitId, units, combats, logs, movedTo: { x: unit.x, y: unit.y } };
     }
 
-    // 아직 사거리 밖이고 충전 상태가 아니면 천천히 접근
     if (!unit.magicCharged && nearestDist > 5) {
-      const moved = moveUnitStepwise(unit, nearestPlayer, units, grid, 2);
+      const moved = moveUnitStepwise(
+        unit,
+        nearestPlayer,
+        units,
+        grid,
+        2,
+        difficulty,
+        stage.weather
+      );
       unit = moved.unit;
       units = moved.units;
       combats.push(...moved.combats);
@@ -154,14 +154,21 @@ export function executeSingleEnemyUnitTurn(
         };
         replaceUnit(unit);
       }
-      return { unitId, units, combats, logs, movedTo: { x: unit.x, y: unit.y } };
+      return {
+        unitId,
+        units,
+        combats,
+        logs,
+        movedTo: { x: unit.x, y: unit.y },
+        movedPath: moved.movedPath,
+      };
     }
 
     replaceUnit({ ...unit, actedThisTurn: true });
     return { unitId, units, combats, logs };
   }
 
-  // === 2) 수비형(guard) 부대: 인접 적이 있을 때만 교전 ===
+  // === 2) 수비형(guard) 부대 ===
   const goalCoord: GridCoord =
     stage.defeat.protectCastle && unit.aiBehavior !== 'engaged'
       ? stage.defeat.protectCastle
@@ -178,29 +185,37 @@ export function executeSingleEnemyUnitTurn(
 
   // === 3) 이동 단계 ===
   let movedTo: GridCoord | undefined;
+  let movedPath: GridCoord[] | undefined;
   if (nearestDist > 1) {
-    // 원작 AI 고증: 미각성 상태에서는 1~2칸씩 순차 진격, 각성 시 전력 돌진
     const maxSteps = unit.aiBehavior === 'engaged' ? 5 : 2;
     const targetDest =
       unit.aiBehavior === 'engaged' ? nearestPlayer : goalCoord;
-    const moved = moveUnitStepwise(unit, targetDest, units, grid, maxSteps);
+    const moved = moveUnitStepwise(
+      unit,
+      targetDest,
+      units,
+      grid,
+      maxSteps,
+      difficulty,
+      stage.weather
+    );
     unit = moved.unit;
     units = moved.units;
     combats.push(...moved.combats);
     logs.push(...moved.logs);
     movedTo = { x: unit.x, y: unit.y };
+    movedPath = moved.movedPath;
 
     if (unit.troops <= 0) {
-      return { unitId, units, combats, logs, movedTo };
+      return { unitId, units, combats, logs, movedTo, movedPath };
     }
   }
 
   // === 4) 공격 및 진형 전환 단계 ===
-  // 인접한 아군 우선 탐색
   const alivePlayers = units.filter((u) => u.troops > 0 && u.faction === 'quauda');
   if (alivePlayers.length === 0) {
     replaceUnit({ ...unit, actedThisTurn: true });
-    return { unitId, units, combats, logs, movedTo };
+    return { unitId, units, combats, logs, movedTo, movedPath };
   }
 
   const adjacentTarget = alivePlayers
@@ -208,14 +223,12 @@ export function executeSingleEnemyUnitTurn(
     .sort((a, b) => a.morale - b.morale || a.troops - b.troops)[0];
 
   if (adjacentTarget) {
-    // 방향을 대상 쪽으로 회전
     const targetDir = getDirectionBetween(unit, adjacentTarget);
     if (unit.facing !== targetDir && unit.ap >= 1) {
       unit = { ...unit, facing: targetDir, ap: unit.ap - 1 };
       replaceUnit(unit);
     }
 
-    // 사기가 충분히 깎였거나 중보병이면 종렬 백병전, 아니면 사격/일제사격 우선
     const preferMelee =
       adjacentTarget.morale <= 45 ||
       unit.unitClass === 'heavy_infantry' ||
@@ -236,14 +249,24 @@ export function executeSingleEnemyUnitTurn(
             ? 'fire'
             : 'melee';
 
-      const prev = previewCombat(unit, adjacentTarget, action, units, grid);
+      const prev = previewCombat(
+        unit,
+        adjacentTarget,
+        action,
+        units,
+        grid,
+        difficulty
+      );
       if (prev.canExecute) {
         const { updatedAttacker, updatedDefender, result } = executeCombat(
           unit,
           adjacentTarget,
           action,
           units,
-          grid
+          grid,
+          false,
+          difficulty,
+          stage.weather
         );
         replaceUnit(updatedAttacker);
         replaceUnit(updatedDefender);
@@ -255,21 +278,30 @@ export function executeSingleEnemyUnitTurn(
       }
     }
 
-    // 백병전 여력 체크
     const updatedTarget = getUnit(adjacentTarget.id);
     if (unit.troops > 0 && updatedTarget && updatedTarget.troops > 0) {
       if (unit.formation !== 'column' && unit.ap >= 7) {
         unit = switchFormation(unit, 'column');
         replaceUnit(unit);
       }
-      const prev = previewCombat(unit, updatedTarget, 'melee', units, grid);
+      const prev = previewCombat(
+        unit,
+        updatedTarget,
+        'melee',
+        units,
+        grid,
+        difficulty
+      );
       if (prev.canExecute) {
         const { updatedAttacker, updatedDefender, result } = executeCombat(
           unit,
           updatedTarget,
           'melee',
           units,
-          grid
+          grid,
+          false,
+          difficulty,
+          stage.weather
         );
         replaceUnit(updatedAttacker);
         replaceUnit(updatedDefender);
@@ -281,7 +313,6 @@ export function executeSingleEnemyUnitTurn(
       }
     }
   } else {
-    // 2칸 앞 직선에 적이 있으면 견제 사격
     const rangeTarget = alivePlayers.find((p) => {
       const d = manhattanDistance(unit!, p);
       return d === 2 && (p.x === unit!.x || p.y === unit!.y);
@@ -292,14 +323,17 @@ export function executeSingleEnemyUnitTurn(
         unit = { ...unit, facing: targetDir, ap: unit.ap - 1 };
         replaceUnit(unit);
       }
-      const prev = previewCombat(unit, rangeTarget, 'fire', units, grid);
+      const prev = previewCombat(unit, rangeTarget, 'fire', units, grid, difficulty);
       if (prev.canExecute) {
         const { updatedAttacker, updatedDefender, result } = executeCombat(
           unit,
           rangeTarget,
           'fire',
           units,
-          grid
+          grid,
+          false,
+          difficulty,
+          stage.weather
         );
         replaceUnit(updatedAttacker);
         replaceUnit(updatedDefender);
@@ -308,7 +342,6 @@ export function executeSingleEnemyUnitTurn(
         unit = getUnit(unitId)!;
       }
     } else if (unit.troops > 0) {
-      // 가장 가까운 아군을 바라보며 대기
       const dir = getDirectionBetween(unit, nearestPlayer);
       if (unit.facing !== dir && unit.ap >= 1) {
         unit = { ...unit, facing: dir, ap: unit.ap - 1 };
@@ -317,17 +350,12 @@ export function executeSingleEnemyUnitTurn(
     }
   }
 
-  // 요격 사격을 위해 여유 AP가 없으면 턴 종료 표기
   const finalUnit = getUnit(unitId);
   if (finalUnit && finalUnit.troops > 0) {
     replaceUnit({ ...finalUnit, actedThisTurn: true });
   }
 
-  // width, height unused 방지용 체크 (향후 확장)
-  void width;
-  void height;
-
-  return { unitId, units, combats, logs, movedTo };
+  return { unitId, units, combats, logs, movedTo, movedPath };
 }
 
 function switchFormation(unit: Battalion, next: Formation): Battalion {
@@ -340,36 +368,38 @@ function switchFormation(unit: Battalion, next: Formation): Battalion {
   };
 }
 
-/** 목표를 향해 AP와 최대 스텝 한도 내에서 한 칸씩 이동(이동 중 아군 요격 사격 체크 포함) */
 function moveUnitStepwise(
   initialUnit: Battalion,
   target: GridCoord,
   allUnits: Battalion[],
   grid: TerrainType[][],
-  maxSteps: number
+  maxSteps: number,
+  difficulty: DifficultyMode,
+  weather: StageDefinition['weather']
 ): {
   unit: Battalion;
   units: Battalion[];
   combats: CombatResult[];
   logs: string[];
+  movedPath: GridCoord[];
 } {
   let units = allUnits.map((u) => ({ ...u }));
   let unit = { ...initialUnit };
   const combats: CombatResult[] = [];
   const logs: string[] = [];
+  const movedPath: GridCoord[] = [{ x: unit.x, y: unit.y }];
   const width = grid[0]?.length ?? 0;
   const height = grid.length;
 
   const reachable = computeReachableTiles(unit, units, grid);
   if (reachable.size === 0) {
-    return { unit, units, combats, logs };
+    return { unit, units, combats, logs, movedPath };
   }
 
   const globalPath = findGlobalPathToward(unit, target, units, grid);
   let chosenPath: GridCoord[] = [];
 
   if (globalPath.length > 1) {
-    // 경로상 도달 가능한 가장 먼 지점(최대 maxSteps) 선택
     for (let i = Math.min(globalPath.length - 1, maxSteps); i >= 1; i--) {
       const node = reachable.get(coordKey(globalPath[i].x, globalPath[i].y));
       if (node) {
@@ -379,7 +409,6 @@ function moveUnitStepwise(
     }
   }
 
-  // 경로가 막혔다면 도달 가능 타일 중 목표와 가장 가까운 타일 선택
   if (chosenPath.length <= 1) {
     let bestNode = null;
     let bestDist = manhattanDistance(unit, target);
@@ -397,10 +426,9 @@ function moveUnitStepwise(
   }
 
   if (chosenPath.length <= 1) {
-    return { unit, units, combats, logs };
+    return { unit, units, combats, logs, movedPath };
   }
 
-  // 한 칸씩 이동하며 아군의 요격 사격(Overwatch) 체크
   for (let i = 1; i < chosenPath.length; i++) {
     const nextCoord = chosenPath[i];
     const stepNode = computeReachableTiles(unit, units, grid).get(
@@ -417,9 +445,9 @@ function moveUnitStepwise(
       ap: Math.max(0, unit.ap - stepCost),
       magicCharged: false,
     };
+    movedPath.push({ x: nextCoord.x, y: nextCoord.y });
     units = units.map((u) => (u.id === unit.id ? unit : u));
 
-    // 아군 요격 사격 체크
     const shooter = findOverwatchShooter(unit, nextCoord, units, width, height);
     if (shooter) {
       const { updatedAttacker, updatedDefender, result } = executeCombat(
@@ -428,7 +456,9 @@ function moveUnitStepwise(
         'fire',
         units,
         grid,
-        true
+        true,
+        difficulty,
+        weather
       );
       units = units.map((u) => {
         if (u.id === updatedAttacker.id) return updatedAttacker;
@@ -444,5 +474,5 @@ function moveUnitStepwise(
     }
   }
 
-  return { unit, units, combats, logs };
+  return { unit, units, combats, logs, movedPath };
 }

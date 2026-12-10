@@ -3,8 +3,8 @@ import { createBattalion, line, parseTerrainGrid } from './helpers';
 
 /**
  * 제4장: 흑염의 진상
- * - 선왕 시시스 암살 음모의 배후, 코넬 특무마도단장 '발더스 카인' 추격·섬멸전
- * - 다수의 마도병 사거리(전방 6칸 마름모)를 산개 진형과 기병 침투로 파훼하는 고난도 전술전
+ * - 선왕 시시스 암살 음모의 배후 '발더스 카인' 추격·섬멸전
+ * - 시시스가 거둔 세 고아(류더스·카리우트·리시너) + 라듀스 + 게르다의 복수전!
  */
 const MAP_ROWS = [
   'WWFF....WWWWW.FF',
@@ -29,6 +29,9 @@ export const STAGE_4: StageDefinition = {
   subtitle: '고대 유적 특무마도단 섬멸전',
   dateText: '월명력 217년 초가을',
   locationText: '동부 황지 · 크로노스 고대 유적 성채',
+  mapPin: { x: 616, y: 312 },
+  defaultScene: 'ruins',
+  parTurns: 13,
   weather: 'fog',
   width: 16,
   height: 13,
@@ -36,7 +39,7 @@ export const STAGE_4: StageDefinition = {
   briefingSummary:
     '설원 병참기지에서 확보한 암호 문서와 게르다의 추적으로, 선왕 시시스 쿼다 폭사 사건의 진짜 배후가 코넬 제국 특무마도단장 발더스 카인임이 밝혀졌다. 안개 낀 동부 황지 유적에 포진한 다수의 마도병과 철갑 호위대를 뚫고, 흑막 발더스 카인의 직영 마도대대를 격멸하라.',
   tacticalHint:
-    '① 적 마도병 3개 분대가 6칸 마름모 사거리로 중앙 통로를 노립니다. 충전 중인 마도병을 탭해 사거리를 확인하고 [산개 대열]로 피해를 최소화하세요.\n② 카리우트 제3사단 기병대와 리시너 용기병으로 좌우 측면을 돌파해 충전 중인 적 마도병을 먼저 각개격파하세요.\n③ 보스 발더스 카인은 일반 마도병과 달리 정예 호위 마도사(240명)를 거느려 일격에 쓰러지지 않습니다. 사기를 깎은 뒤 종렬 돌격이나 척탄으로 마무리하세요.',
+    '① 적 마도병 3개 부대가 6칸 마름모 사거리로 중앙 통로를 노립니다. [위협범위] 버튼을 켜 사거리를 파악하고 [산개 대열]로 피해를 최소화하세요.\n② 카리우트 제3사단 기병대와 리시너 용기병으로 좌우 측면을 돌파해 충전 중인 적 마도병을 먼저 각개격파하세요.\n③ 보스 발더스 카인은 정예 호위 마도사(240명)를 거느려 일격에 쓰러지지 않습니다. 사기를 깎은 뒤 종렬 돌격이나 척탄으로 마무리하세요.',
   victory: {
     type: 'kill_targets',
     description: '코넬 특무마도단장 발더스 카인 직영대대 격멸',
@@ -63,8 +66,8 @@ export const STAGE_4: StageDefinition = {
       y: 6,
       facing: 'E',
       troops: 1000,
-      morale: 110,
-      maxMorale: 110,
+      morale: 115,
+      maxMorale: 115,
     }),
     createBattalion({
       id: 's4_q_rosaburtz',
@@ -111,7 +114,7 @@ export const STAGE_4: StageDefinition = {
       y: 6,
       facing: 'E',
       formation: 'wedge',
-      troops: 820,
+      troops: 840,
       morale: 120,
       maxMorale: 120,
     }),
@@ -244,7 +247,7 @@ export const STAGE_4: StageDefinition = {
       y: 6,
       facing: 'W',
       formation: 'square',
-      troops: 1000,
+      troops: 980,
       aiBehavior: 'guard',
       aggroRange: 4,
     }),
@@ -262,7 +265,7 @@ export const STAGE_4: StageDefinition = {
       y: 4,
       facing: 'W',
       formation: 'column',
-      troops: 950,
+      troops: 920,
       aiBehavior: 'advance',
       aggroRange: 5,
     }),
@@ -280,15 +283,15 @@ export const STAGE_4: StageDefinition = {
       y: 8,
       facing: 'W',
       formation: 'column',
-      troops: 950,
+      troops: 920,
       aiBehavior: 'advance',
       aggroRange: 5,
     }),
     createBattalion({
       id: 's4_c_inf1',
-      name: '제국 보병 제1대대',
+      name: '구군부 배신자 보병대대',
       commanderId: 'officer_cornell',
-      commanderName: '구군부 배신자 대령',
+      commanderName: '포러스파 잔당 대령',
       faction: 'cornell',
       divisionId: 'c_spec',
       divisionName: '코넬 특무마도단',
@@ -297,7 +300,7 @@ export const STAGE_4: StageDefinition = {
       x: 7,
       y: 6,
       facing: 'W',
-      troops: 850,
+      troops: 840,
       aiBehavior: 'advance',
       aggroRange: 5,
     }),
@@ -314,7 +317,7 @@ export const STAGE_4: StageDefinition = {
       x: 9,
       y: 1,
       facing: 'W',
-      troops: 850,
+      troops: 820,
       aiBehavior: 'advance',
       aggroRange: 6,
     }),
@@ -331,7 +334,7 @@ export const STAGE_4: StageDefinition = {
       x: 9,
       y: 11,
       facing: 'W',
-      troops: 850,
+      troops: 820,
       aiBehavior: 'advance',
       aggroRange: 6,
     }),
@@ -339,47 +342,105 @@ export const STAGE_4: StageDefinition = {
   openingDialogue: [
     line(
       'baldus',
-      '미치광이 왕이 키운 고아들이 여기까지 냄새를 맡고 찾아왔군. 그래, 병기공장을 불태워 시시스를 없앤 건 나다. 라울과 쿼다가 서로 피를 흘리게 만들어, 훠리스의 관문을 우리 코넬이 거저 삼키기 위해서였지.'
+      '미치광이 왕이 길바닥에서 주워 키운 고아들이 여기까지 냄새를 맡고 찾아왔군. …그래, 지난해 병기공장을 흑염으로 불태워 시시스 쿼다를 지워버린 건 바로 나다.',
+      { scene: 'ruins', side: 'right', emphasis: 'dramatic' }
     ),
     line(
       'ryudas',
-      '이 비열한 놈…! 선왕 폐하를 그런 더러운 수작으로…! 내가 네 목을 직접 베어 폐하의 영전에 바치겠다!'
+      '이 비열한 놈…! 전장에서 정정당당히 칼을 맞대지도 못할 놈이, 내통자들과 손잡고 선왕 폐하를 그런 더러운 수작으로…! 내가 네 숨통을 직접 끊어 폐하의 영전에 바치겠다!',
+      { scene: 'ruins', side: 'left', emphasis: 'dramatic' }
+    ),
+    line(
+      'baldus',
+      '천박한 용병 따위가 대륙의 이치를 알겠느냐? 용병으로 외화를 쓸어 담고 산업을 일으키는 소국 따위가 양대 강대국 사이에 버티고 서 있는 건 훠리스 질서에 대한 모독이다. 라울과 쿼다가 서로 피를 말린 뒤, 코넬이 산맥의 관문을 접수하는 것이 역사의 순리지.',
+      { scene: 'ruins', side: 'right' }
+    ),
+    line(
+      'kariut',
+      '…역사의 순리라니, 오만하기 짝이 없군요. 우리가 살아온 20년의 세월과 시시스 폐하의 가르침을, 제국의 계산기 따위로 재단하지 마십시오.',
+      { scene: 'ruins', side: 'left' }
     ),
     line(
       'risina',
-      '진정하십시오, 류더스. 저 앞에는 코넬 특무마도병들이 겹겹이 화망을 치고 있습니다. 정면으로 뛰어들면 놈의 계략에 말려듭니다.'
+      '류더스, 카리우트—어린 시절 폐하 앞에서 맹세했던 말을 기억하십니까? “누구도 홀로 죽게 두지 않는다.” 오늘 셋이 함께, 폐하의 원한을 이 유적에 묻고 돌아갑시다.',
+      { scene: 'ruins', side: 'left' }
+    ),
+    line(
+      'radus',
+      '어이, 세 고아끼리만 분위기 잡지 말라고! 근위대장인 내 검도 몫을 챙겨야지. 설형 대열로 중앙 철갑대부터 뚫어 버리마!',
+      { scene: 'ruins', side: 'left' }
     ),
     line(
       'gerda',
-      '발더스 카인의 직영대는 고대 마도 갑주로 무장한 특수 마도병입니다. 마법 포격이 날아올 땐 반드시 [산개 대열]로 버티고, 측면 기병과 용기병으로 포위망을 깨뜨리세요!'
+      '유적 좌우에 코넬 특무마도병들이 포진해 있습니다. 중앙 통로에서 정면으로 포격을 맞으면 전멸입니다. 반드시 [산개 대열]과 측면 기병 침투로 마도병을 먼저 제거한 뒤 발더스를 포위하세요!',
+      { scene: 'ruins', side: 'left', emphasis: 'dramatic' }
     ),
+  ],
+  turnEvents: [
+    {
+      id: 's4_turn5_baldus',
+      turn: 5,
+      lines: [
+        line(
+          'baldus',
+          '호오… 마도 화망을 산개와 기동으로 흘려내며 여기까지 파고들다니. 시시스의 군제개혁이 헛된 소문은 아니었군. 특무 철갑호위대, 유적 앞을 봉쇄하라!',
+          { scene: 'ruins', side: 'right' }
+        ),
+        line(
+          'gerda',
+          '발더스 본대의 마력이 요동치고 있습니다! 측면에서 용기병 척탄이나 보병 일제사격으로 사기를 먼저 흔들어 놓으세요!',
+          { scene: 'ruins', side: 'left' }
+        ),
+      ],
+    },
   ],
   victoryDialogue: [
     line(
       'baldus',
-      '크윽… 소국의 용병 따위가 코넬의 흑염을 꺾다니… 하지만 이미 늦었다! 라울 총군단장 네유프와 우리 코넬 원정 본대가 동시에 쿼다 국경 평원으로 집결했다…!'
+      '크윽… 소국의 용병 고아들에게 코넬의 흑염이 꺾이다니…! 하지만 비웃지 마라… 이미 주사위는 던져졌다! 서쪽에선 라울 총군단장 네유프가, 북쪽에선 우리 코넬의 아르카스 원수가 동시에 아크로디아 관문 대평원으로 집결했다…!',
+      { scene: 'ruins', side: 'right', emphasis: 'dramatic' }
+    ),
+    line(
+      'ryudas',
+      '…선왕 폐하, 이제 편히 쉬십시오. 원수는 갚았습니다.',
+      { scene: 'ruins', side: 'left' }
     ),
     line(
       'kariut',
-      '발더스 카인을 격멸했습니다. 시시스 폐하의 원수는 갚았지만… 놈의 마지막 말이 사실이라면—'
+      '하지만 발더스의 마지막 말이 사실이라면… 라울과 코넬 본대가 동시에 콰이러스 남동부 평원으로 쏟아져 내려온다는 뜻입니다.',
+      { scene: 'ruins', side: 'left' }
+    ),
+    line(
+      'edius',
+      '폐하, 양대 강대국 본대를 동시에 상대할 병력은 쿼다에 남아 있지 않습니다! 차라리 라울과 급히 강화 교섭을 열어…',
+      { scene: 'palace', side: 'right' }
     ),
     line(
       'esk',
-      '사실이야. 북쪽에선 코넬 원정 본대, 서쪽에선 네유프의 라울 북방 총군단이 국경 대평원으로 진격 중이다. 하지만 절망할 필요는 없어.'
+      '아니, 재상. 지금이야말로 천년에 한 번 올까 말까 한 기회다. 라울과 코넬은 서로를 가장 두려워한다. 두 대국이 한 평원에서 눈치를 보며 진격할 때, 우리가 양쪽의 사령 대대를 동시에 꺾어 보이면 어떻게 될까?',
+      { scene: 'palace', side: 'left', emphasis: 'dramatic' }
     ),
     line(
       'cassis',
-      '에스크… 설마, 두 강대국이 맞부딪히는 그 틈을 노릴 작정입니까?'
+      '…어느 대국도 다른 대국의 배후를 의식해 추가 출병을 감행하지 못하겠죠. 그리고 두 강대국 모두 쿼다를 완전한 자주 독립국으로 인정할 수밖에 없게 됩니다!',
+      { scene: 'palace', side: 'left', emphasis: 'dramatic' }
     ),
     line(
       'esk',
-      '그래. 라울과 코넬 양쪽의 사령 대대를 한 전장에서 꺾어 보인다면, 어느 대국도 두 번 다시 쿼다를 속국이라 부르지 못할 거다. 최후의 결전—『철의 요람』 작전을 개시한다!'
+      '정답이야, 카시스. 1년 전 볼모였던 소년이 이젠 대륙의 판을 읽는군. 전 사단 총동원—최후의 결전, 『철의 요람』 작전을 개시한다!',
+      { scene: 'palace', side: 'left', emphasis: 'dramatic' }
     ),
   ],
   defeatDialogue: [
     line(
       'baldus',
-      '어리석은 북방의 개들이여, 미치광이 왕과 함께 흑염 속으로 사라져라!'
+      '어리석은 북방의 개들이여, 미치광이 왕과 함께 흑염 속으로 사라져라!',
+      { scene: 'ruins', side: 'right', emphasis: 'dramatic' }
+    ),
+    line(
+      'ryudas',
+      '젠장… 마도 포격망에 갇히고 말았어! 게르다, 모두를 데리고 협곡 밖으로 후퇴해—다시 산개 진형으로 뚫고 들어오자!',
+      { scene: 'ruins', side: 'left' }
     ),
   ],
   reinforcements: [],
@@ -391,11 +452,47 @@ export const STAGE_4: StageDefinition = {
       lines: [
         line(
           'ryudas',
-          '드디어 사정거리에 들어왔구나, 발더스 카인! 시시스 폐하의 제1사단이 어떤 부대인지 똑똑히 기억해라!'
+          '드디어 사정거리에 들어왔구나, 발더스 카인! 시시스 폐하의 제1사단이 어떤 부대인지 똑똑히 기억해라!',
+          { scene: 'ruins', side: 'left' }
         ),
         line(
           'baldus',
-          '짐승처럼 돌진하는 무식한 용병 녀석… 마도의 불길 앞에 잿더미가 되어라!'
+          '짐승처럼 돌진하는 무식한 용병 녀석… 마도의 불길 앞에 잿더미가 되어라!',
+          { scene: 'ruins', side: 'right' }
+        ),
+      ],
+    },
+    {
+      id: 's4_kariut_baldus',
+      commanderA: 'kariut',
+      commanderB: 'baldus',
+      lines: [
+        line(
+          'kariut',
+          '당신의 음모는 여기서 끝입니다, 발더스 카인. 웨그너 가문의 이름과 선왕 폐하의 은혜에 걸고, 당신을 살려 돌려보내지 않겠습니다.',
+          { scene: 'ruins', side: 'left' }
+        ),
+        line(
+          'baldus',
+          '냉철한 척하지만 눈빛은 분노로 흔들리는군. 기병 따위가 마도 갑주를 뚫을 수 있을까?',
+          { scene: 'ruins', side: 'right' }
+        ),
+      ],
+    },
+    {
+      id: 's4_risina_baldus',
+      commanderA: 'risina',
+      commanderB: 'baldus',
+      lines: [
+        line(
+          'risina',
+          '죄송하지만 이번만큼은 예의를 차리지 않겠습니다. 선왕 폐하께서 남겨주신 척탄의 불꽃으로, 당신의 흑염을 꺼드리겠습니다.',
+          { scene: 'ruins', side: 'left' }
+        ),
+        line(
+          'baldus',
+          '네 녀석이 설원의 보급선을 태운 화룡인가… 귀찮은 쥐새끼로군!',
+          { scene: 'ruins', side: 'right' }
         ),
       ],
     },
@@ -406,11 +503,13 @@ export const STAGE_4: StageDefinition = {
       lines: [
         line(
           'gerda',
-          '병기공장의 잔류 마력 파장은 네 술식과 완전히 일치했어. 같은 마도사로서 그 추악한 암살극을 용서할 수 없다!'
+          '병기공장의 잔류 마력 파장은 네 술식과 완전히 일치했어. 같은 마도사로서 그 추악한 암살극을 용서할 수 없다!',
+          { scene: 'ruins', side: 'left' }
         ),
         line(
           'baldus',
-          '고작 11명뿐인 변방 마도사가 제국 특무단에 감히 도전하겠다고?'
+          '고작 11명뿐인 변방 마도사가 제국 특무단에 감히 도전하겠다고? 재미있군!',
+          { scene: 'ruins', side: 'right' }
         ),
       ],
     },

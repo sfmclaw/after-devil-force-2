@@ -1,71 +1,132 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
-      <stop offset="0%" stop-color="#52353d"/>
-      <stop offset="100%" stop-color="#1c1216"/>
+    <radialGradient id="bg_sible" cx="46%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#3c5268"/>
+      <stop offset="58%" stop-color="#243547"/>
+      <stop offset="100%" stop-color="#111a26"/>
     </radialGradient>
-    <linearGradient id="coatG" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#692028"/>
-      <stop offset="100%" stop-color="#421218"/>
+    <linearGradient id="skin_sible" x1="15%" y1="10%" x2="88%" y2="90%">
+      <stop offset="0%" stop-color="#ebd0be"/>
+      <stop offset="65%" stop-color="#cfab95"/>
+      <stop offset="100%" stop-color="#a88068"/>
     </linearGradient>
-    <linearGradient id="goldG" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#f6df9d"/>
-      <stop offset="50%" stop-color="#e0be6e"/>
-      <stop offset="100%" stop-color="#7a5822"/>
+    <linearGradient id="coat_sible" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#5c2029"/>
+      <stop offset="55%" stop-color="#3b1319"/>
+      <stop offset="100%" stop-color="#240a0e"/>
     </linearGradient>
+    <linearGradient id="gold_sible" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fae9b4"/>
+      <stop offset="50%" stop-color="#cfa857"/>
+      <stop offset="100%" stop-color="#694816"/>
+    </linearGradient>
+    <linearGradient id="metal_sible" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c4d1de"/>
+      <stop offset="48%" stop-color="#6b7b8f"/>
+      <stop offset="100%" stop-color="#303a47"/>
+    </linearGradient>
+    <linearGradient id="eye_sible" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5e2b38"/>
+      <stop offset="60%" stop-color="#b55b70"/>
+      <stop offset="100%" stop-color="#5e2b38"/>
+    </linearGradient>
+    <radialGradient id="vig_sible" cx="50%" cy="46%" r="66%">
+      <stop offset="55%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#070c14" stop-opacity="0.55"/>
+    </radialGradient>
+    <filter id="cloud_sible">
+      <feTurbulence type="fractalNoise" baseFrequency="0.017" numOctaves="3" seed="41"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.70  0 0 0 0 0.78  0 0 0 0 0.88  0 0 0 0.16 0"/>
+    </filter>
   </defs>
-  <rect width="320" height="320" fill="url(#bg)"/>
-  <g opacity="0.14" stroke="#ffffff" stroke-width="1">
-    <line x1="0" y1="60" x2="320" y2="20"/>
-    <line x1="0" y1="260" x2="320" y2="210"/>
-  </g>
-  <path d="M96 112 L88 78 L114 66 L142 46 L176 48 L208 66 L232 82 L222 118 L214 148 L106 148 Z" fill="#8f723f" stroke="#121821" stroke-width="3"/>
-  <!-- 상반신 제복 -->
-  <path d="M44 320 L60 236 C74 218 110 212 136 210 L160 226 L184 210 C210 212 246 218 260 236 L276 320 Z" fill="url(#coatG)" stroke="#121821" stroke-width="3.5"/>
-  <path d="M52 240 L108 216 L124 320 L40 320 Z" fill="#9c2b35" stroke="#121821" stroke-width="3"/>
-  <!-- 칼라 & 크라바트 -->
-  <path d="M126 206 L160 248 L194 206 L190 226 L160 264 L130 226 Z" fill="#f2eee6" stroke="#121821" stroke-width="2.5"/>
-  <path d="M126 196 L138 228 L160 242 L182 228 L194 196 L186 190 L160 224 L134 190 Z" fill="#421218" stroke="#121821" stroke-width="3"/>
-  <path d="M132 198 L160 228 L188 198" fill="none" stroke="url(#goldG)" stroke-width="3.5"/>
-  <!-- 견장 & 훈장 -->
-  <path d="M56 232 L114 214 L118 232 L64 252 Z" fill="url(#goldG)" stroke="#121821" stroke-width="2.5"/>
-  <path d="M264 232 L206 214 L202 232 L256 252 Z" fill="url(#goldG)" stroke="#121821" stroke-width="2.5"/>
-  <line x1="160" y1="244" x2="160" y2="320" stroke="#121821" stroke-width="3"/>
-  <circle cx="145" cy="268" r="5" fill="url(#goldG)" stroke="#121821" stroke-width="1.8"/>
-  <circle cx="175" cy="268" r="5" fill="url(#goldG)" stroke="#121821" stroke-width="1.8"/>
-  <circle cx="145" cy="296" r="5" fill="url(#goldG)" stroke="#121821" stroke-width="1.8"/>
-  <circle cx="175" cy="296" r="5" fill="url(#goldG)" stroke="#121821" stroke-width="1.8"/>
-  <path d="M188 242 L222 254 L218 268 L184 256 Z" fill="#9c2b35" stroke="#121821" stroke-width="2"/>
-  <!-- 목 & 얼굴 -->
-  <path d="M140 188 L138 228 L182 228 L180 188 Z" fill="#cfa88e" stroke="#121821" stroke-width="3"/>
-  <path d="M140 190 Q160 206 180 190 L180 202 Q160 218 140 202 Z" fill="#000000" opacity="0.16"/>
-  <ellipse cx="110" cy="144" rx="8" ry="15" fill="#f0d2bc" stroke="#121821" stroke-width="2.5"/>
-  <ellipse cx="210" cy="144" rx="8" ry="15" fill="#f0d2bc" stroke="#121821" stroke-width="2.5"/>
-  <path d="M110 102 C110 70 210 70 210 102 L206 154 L184 194 L160 200 L136 194 L114 154 Z" fill="#f0d2bc" stroke="#121821" stroke-width="3"/>
-  <path d="M118 158 L140 192 L160 198 L180 192 L202 158 L190 186 L160 200 L130 186 Z" fill="#cfa88e" opacity="0.45"/>
-  <!-- 눈 (90년대 셀 애니 스타일) -->
-  <g>
-    <path d="M122 134 Q136 126 148 134 Q136 143 122 134 Z" fill="#ffffff" stroke="#121821" stroke-width="2.4"/>
-    <circle cx="136" cy="134" r="5.5" fill="#466e94" stroke="#121821" stroke-width="1.4"/>
-    <circle cx="136" cy="134" r="2.5" fill="#0e1218"/>
-    <circle cx="133.5" cy="132" r="1.8" fill="#ffffff"/>
-    <path d="M120 132 Q136 123 150 132" fill="none" stroke="#121821" stroke-width="3.2" stroke-linecap="round"/>
 
-    <path d="M172 134 Q184 126 198 134 Q184 143 172 134 Z" fill="#ffffff" stroke="#121821" stroke-width="2.4"/>
-    <circle cx="184" cy="134" r="5.5" fill="#466e94" stroke="#121821" stroke-width="1.4"/>
-    <circle cx="184" cy="134" r="2.5" fill="#0e1218"/>
-    <circle cx="181.5" cy="132" r="1.8" fill="#ffffff"/>
-    <path d="M170 132 Q184 123 200 132" fill="none" stroke="#121821" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- 90년대 OVA 회청색 수채화 배경 -->
+  <rect width="320" height="320" fill="url(#bg_sible)"/>
+  <rect width="320" height="320" filter="url(#cloud_sible)" opacity="0.9"/>
+
+  <g>
+    
+        <path d="M112 102 C110 54 208 54 206 106 L202 158 L116 158 Z" fill="#4e5c73" stroke="#12161e" stroke-width="1.8"/>
+        
+    
+    <path d="M40 320 L58 238 C72 214 114 206 138 202 L160 226 L182 202 C206 206 248 214 262 238 L280 320 Z" fill="url(#coat_sible)" stroke="#10151e" stroke-width="2"/>
+    <path d="M100 248 L114 318 M220 248 L206 318" stroke="#080c12" stroke-width="2" opacity="0.32"/>
+    <path d="M64 244 L54 318" stroke="#ffffff" stroke-width="1.6" opacity="0.09"/>
+    
+    
+        <path d="M132 200 L160 250 L188 200 L182 224 L160 264 L138 224 Z" fill="#ebe6dc" stroke="#10151e" stroke-width="1.6"/>
+        <path d="M126 192 L140 230 L160 240 L180 230 L194 192 L184 188 L160 222 L136 188 Z" fill="#240a0e" stroke="#10151e" stroke-width="1.8"/>
+        <path d="M132 196 L160 226 L188 196" fill="none" stroke="url(#gold_sible)" stroke-width="2.6"/>
+        <path d="M64 232 L118 212 L122 228 L70 248 Z" fill="url(#gold_sible)" stroke="#10151e" stroke-width="1.6"/>
+        <path d="M256 232 L202 212 L198 228 L250 248 Z" fill="url(#gold_sible)" stroke="#10151e" stroke-width="1.6"/>
+        <path d="M114 214 L214 320 L194 320 L98 222 Z" fill="#422a1b" stroke="#10151e" stroke-width="1.6" opacity="0.9"/>
+        <rect x="149" y="254" width="18" height="15" rx="2" fill="url(#gold_sible)" stroke="#10151e" stroke-width="1.4"/>
+        <path d="M128 250 L192 250 M130 274 L190 274" stroke="url(#gold_sible)" stroke-width="2.2" opacity="0.88"/>
+        
+
+    <!-- 목과 턱 밑 깊은 셀 음영 -->
+    <path d="M140 184 L136 226 L182 226 L178 184 Z" fill="#cfab95" stroke="#12161e" stroke-width="1.8"/>
+    <path d="M138 184 Q160 208 180 184 L180 206 Q160 220 138 204 Z" fill="#a88068" opacity="0.78"/>
+
+    <!-- 귀 -->
+    <ellipse cx="119" cy="142" rx="6" ry="12" fill="#cfab95" stroke="#12161e" stroke-width="1.7"/>
+    <path d="M118 136 Q121 142 118 148" fill="none" stroke="#a88068" stroke-width="1.3"/>
+
+    <!-- 얼굴 본체 + 셀 셰이딩 2단계 음영 -->
+    <path d="M121 96 C122 68 200 68 201 102 C202 136 195 166 179 185 C169 195 156 197 145 191 C128 179 120 148 121 96 Z" fill="url(#skin_sible)" stroke="#12161e" stroke-width="1.9"/>
+    <path d="M124 146 C130 176 148 192 167 190 C186 182 196 158 198 122 C192 164 176 184 152 188 C138 184 128 168 124 146 Z" fill="#a88068" opacity="0.48"/>
+    
+    <path d="M123 102 L134 114 L145 100 L158 116 L168 100 L182 114 L197 104 L196 90 L124 90 Z" fill="#a88068" opacity="0.34"/>
+    
+    <ellipse cx="136" cy="153" rx="8" ry="4" fill="#d97b72" opacity="0.08"/>
+    <ellipse cx="184" cy="153" rx="8" ry="4" fill="#d97b72" opacity="0.08"/>
+
+    
+    <g>
+      <!-- 좌안 -->
+      <path d="M132 126 Q142 122 152 127" fill="none" stroke="#a88068" stroke-width="1.2"/>
+      <path d="M131 134 Q142 127 153 134 Q142 140 131 134 Z" fill="#f7f5f2"/>
+      <ellipse cx="143" cy="134" rx="4.6" ry="5.2" fill="url(#eye_sible)" stroke="#12161e" stroke-width="1.1"/>
+      <path d="M138 131 Q143 128 148 131 L148 134 L138 134 Z" fill="#0d111a" opacity="0.45"/>
+      <circle cx="143.3" cy="134.2" r="2.2" fill="#0c1018"/>
+      <circle cx="140.4" cy="131.6" r="1.7" fill="#ffffff"/>
+      <circle cx="145.4" cy="137.0" r="0.9" fill="#ffffff" opacity="0.8"/>
+      <path d="M129 133 Q142 124 154 133" fill="none" stroke="#10141c" stroke-width="2.7" stroke-linecap="round"/>
+      <path d="M134 139 Q143 141 151 138" fill="none" stroke="#10141c" stroke-width="1" opacity="0.65"/>
+
+      <!-- 우안 -->
+      <path d="M170 127 Q180 122 190 126" fill="none" stroke="#a88068" stroke-width="1.2"/>
+      <path d="M169 134 Q180 127 191 134 Q180 140 169 134 Z" fill="#f7f5f2"/>
+      <ellipse cx="179" cy="134" rx="4.6" ry="5.2" fill="url(#eye_sible)" stroke="#12161e" stroke-width="1.1"/>
+      <path d="M174 131 Q179 128 184 131 L184 134 L174 134 Z" fill="#0d111a" opacity="0.45"/>
+      <circle cx="179.3" cy="134.2" r="2.2" fill="#0c1018"/>
+      <circle cx="176.4" cy="131.6" r="1.7" fill="#ffffff"/>
+      <circle cx="181.4" cy="137.0" r="0.9" fill="#ffffff" opacity="0.8"/>
+      <path d="M168 133 Q180 124 193 133" fill="none" stroke="#10141c" stroke-width="2.7" stroke-linecap="round"/>
+      <path d="M171 138 Q179 141 188 139" fill="none" stroke="#10141c" stroke-width="1" opacity="0.65"/>
+    </g>
+    
+    <path d="M130 117 Q142 115 154 121 M170 120 Q181 112 193 116" fill="none" stroke="#4e5c73" stroke-width="2.2" stroke-linecap="round"/>
+
+    <!-- 코선 & 콧등 음영 -->
+    <path d="M161 134 L164 155 L159 158" fill="none" stroke="#a88068" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M158 138 L161 155 L156 155 Z" fill="#a88068" opacity="0.32"/>
+
+    <path d="M153 172 Q163 173 173 168" fill="none" stroke="#6e4038" stroke-width="1.9" stroke-linecap="round"/>
+    
+        <rect x="129" y="128" width="25" height="13" rx="3" fill="#ffffff" fill-opacity="0.14" stroke="#c8d4e0" stroke-width="1.4"/>
+        <rect x="169" y="128" width="25" height="13" rx="3" fill="#ffffff" fill-opacity="0.14" stroke="#c8d4e0" stroke-width="1.4"/>
+        <line x1="154" y1="133" x2="169" y2="133" stroke="#c8d4e0" stroke-width="1.4"/>
+        
+    
+        <path d="M108 122 C104 50 216 50 212 122 C204 94 188 86 176 92 L166 130 L158 96 L144 126 L136 96 C122 98 114 108 108 122 Z" fill="#8393ab" stroke="#12161e" stroke-width="1.8"/>
+        <path d="M108 112 C104 140 110 164 120 176 C117 150 118 130 122 114 Z" fill="#8393ab" stroke="#12161e" stroke-width="1.5"/>
+        <path d="M210 112 C214 140 208 164 198 176 C201 150 200 130 196 114 Z" fill="#8393ab" stroke="#12161e" stroke-width="1.5"/>
+        <path d="M124 78 L142 71 L156 77 L174 70 L194 78" fill="none" stroke="#bed0eb" stroke-width="3.2" opacity="0.65"/>
+        
   </g>
-  <path d="M120 118 L150 124 M200 118 L170 124" stroke="#181c22" stroke-width="4" stroke-linecap="round"/>
-  <!-- 코 & 입 -->
-  <path d="M160 138 L157 156 L164 158" fill="none" stroke="#5c4234" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-  
-  <path d="M148 174 Q162 175 174 169" fill="none" stroke="#2c1d18" stroke-width="2.8" stroke-linecap="round"/>
-  
-        <path d="M100 116 L96 84 L124 62 L160 52 L196 64 L224 86 L218 118 L204 94 L184 114 L168 86 L148 116 L132 90 L114 114 Z" fill="#c4a468" stroke="#121821" stroke-width="3"/>
-        <path d="M126 70 Q160 58 194 72" fill="none" stroke="#e6cf9b" stroke-width="3.5" opacity="0.7"/>
-  
-  <!-- 미세 비네팅 -->
-  <rect width="320" height="320" fill="none" stroke="#0b1018" stroke-width="10" opacity="0.35"/>
+
+  <!-- 90년대 OVA 필름 비네팅 & 프레임 -->
+  <rect width="320" height="320" fill="url(#vig_sible)"/>
+  <rect width="320" height="320" fill="none" stroke="#090e16" stroke-width="6" opacity="0.45"/>
 </svg>

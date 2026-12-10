@@ -138,27 +138,29 @@
 }
 
 .battle-topbar {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: calc(6px + var(--safe-top)) calc(10px + var(--safe-right)) 6px
-    calc(10px + var(--safe-left));
+  gap: 6px;
+  padding: calc(6px + var(--safe-top)) calc(8px + var(--safe-right)) 6px
+    calc(8px + var(--safe-left));
   background: linear-gradient(180deg, #1b283a 0%, #111a26 100%);
   border-bottom: 1px solid var(--brass-dark);
-  z-index: 20;
+  z-index: 30;
 }
 
 .topbar-left {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .topbar-stage {
   font-family: var(--font-serif);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: var(--brass-bright);
   white-space: nowrap;
@@ -169,17 +171,18 @@
 .topbar-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.73rem;
+  gap: 6px;
+  font-size: 0.71rem;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .phase-chip {
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 3px;
   font-weight: 700;
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
+  font-size: 0.66rem;
+  letter-spacing: 0.03em;
 }
 
 .phase-chip.player {
@@ -195,24 +198,85 @@
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .icon-btn {
-  min-width: 36px;
-  min-height: 36px;
-  padding: 4px 8px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px 7px;
   border-radius: 4px;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   background: #1b2a3d;
   border: 1px solid var(--steel-light);
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .icon-btn.active {
   border-color: var(--brass-bright);
   color: var(--brass-bright);
+}
+
+.icon-btn.threat-active {
+  border-color: #d96ef5;
+  background: rgba(145, 48, 178, 0.35);
+  color: #f3c8ff;
+}
+
+.topbar-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: calc(8px + var(--safe-right));
+  width: 215px;
+  border-radius: 6px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 45;
+}
+
+.dropdown-item {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(14, 22, 33, 0.55);
+  border: 1px solid transparent;
+  text-align: left;
+}
+
+.dropdown-item:hover {
+  border-color: var(--steel-light);
+  background: rgba(34, 52, 76, 0.75);
+}
+
+.dropdown-item.active b {
+  color: var(--brass-bright);
+}
+
+.dropdown-item b {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.dropdown-item.danger {
+  color: #ff9c9c;
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: var(--steel-line);
+  margin: 2px 0;
 }
 
 .battle-workspace {
@@ -241,22 +305,22 @@
 /* 캔버스 위 플로팅 줌·시점 컨트롤 (우측 상단) */
 .map-zoom-controls {
   position: absolute;
-  top: 10px;
-  right: calc(10px + var(--safe-right));
+  top: 8px;
+  right: calc(8px + var(--safe-right));
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   z-index: 12;
 }
 
 .zoom-btn {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 4px;
   background: rgba(16, 25, 38, 0.88);
   border: 1px solid var(--steel-light);
   color: var(--text-primary);
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -264,24 +328,103 @@
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
 }
 
-/* 좌측 상단 지형/목표 미니 상태 배지 */
-.map-objective-pill {
+.zoom-btn.active {
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+/* 좌측 상단 목표 + 위협 상태 스택 */
+.map-top-pills {
   position: absolute;
-  top: 10px;
-  left: calc(10px + var(--safe-left));
-  max-width: calc(100% - 70px);
-  padding: 5px 10px;
-  border-radius: 4px;
-  background: rgba(13, 20, 30, 0.86);
-  border: 1px solid var(--brass-dark);
-  font-size: 0.72rem;
-  color: var(--text-secondary);
+  top: 8px;
+  left: calc(8px + var(--safe-left));
+  max-width: calc(100% - 60px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   z-index: 12;
   pointer-events: none;
 }
 
+.map-objective-pill {
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: rgba(13, 20, 30, 0.86);
+  border: 1px solid var(--brass-dark);
+  font-size: 0.71rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
 .map-objective-pill strong {
   color: var(--brass-bright);
+}
+
+.map-threat-pill {
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(24, 12, 32, 0.88);
+  border: 1px solid rgba(202, 102, 232, 0.65);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+/* 직전 이동 취소 플로팅 버튼 */
+.undo-float-btn {
+  position: absolute;
+  right: calc(10px + var(--safe-right));
+  bottom: 10px;
+  min-height: 36px;
+  padding: 5px 11px;
+  border-radius: 5px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #e6f2ff;
+  border-color: #6ea9f2;
+  background: linear-gradient(180deg, rgba(35, 67, 112, 0.95) 0%, rgba(20, 40, 72, 0.95) 100%);
+  z-index: 15;
+}
+
+/* 빈 타일 지형 툴팁 칩 */
+.terrain-info-chip {
+  position: absolute;
+  left: calc(10px + var(--safe-left));
+  bottom: 10px;
+  max-width: calc(100% - 125px);
+  padding: 6px 10px;
+  border-radius: 5px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.terrain-chip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.76rem;
+  color: var(--brass-bright);
+}
+
+.terrain-chip-close {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  padding: 0 3px;
+}
+
+.terrain-chip-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.terrain-chip-stats b {
+  color: var(--text-primary);
 }
 
 /* 2단계 확정 탭 프리뷰 바 (캔버스 하단 바로 위) */
@@ -558,82 +701,244 @@
 }
 
 /* ============================================================================
- * 이벤트 회화 모달 (90년대 군사 판타지 비주얼 노벨 스타일)
+ * 2인 대면 시네마틱 이벤트 회화 모달 & 대사 로그 (Backlog)
  * ============================================================================ */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(6, 10, 16, 0.8);
+  background: rgba(6, 10, 16, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right))
-    calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  padding: calc(10px + var(--safe-top)) calc(10px + var(--safe-right))
+    calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left));
   z-index: 50;
 }
 
-.dialogue-backdrop {
+.dialogue-stage-backdrop {
   align-items: flex-end;
-  background: linear-gradient(180deg, rgba(6, 10, 16, 0.45) 0%, rgba(6, 10, 16, 0.86) 100%);
+  background: #070b12;
+  overflow: hidden;
 }
 
-.dialogue-card {
+.dialogue-scene-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.56;
+  transition: background-image 0.35s ease;
+  filter: saturate(0.95) contrast(1.06);
+}
+
+.dialogue-scene-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(6, 10, 18, 0.42) 0%,
+    rgba(6, 10, 18, 0.28) 42%,
+    rgba(6, 10, 18, 0.92) 82%,
+    rgba(5, 8, 14, 0.98) 100%
+  );
+  pointer-events: none;
+}
+
+.dialogue-stage-container {
+  position: relative;
+  z-index: 2;
   width: 100%;
-  max-width: 680px;
-  border-radius: 6px;
-  padding: 14px;
+  max-width: 720px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
-.dialogue-header {
+.dialogue-duel-stage {
   display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 12px;
-  align-items: flex-start;
+  padding: 0 8px;
+  min-height: 112px;
 }
 
-.dialogue-portrait {
-  width: 88px;
-  height: 88px;
-  flex-shrink: 0;
-  border-radius: 4px;
-  border: 2px solid var(--brass-mid);
+.duel-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.22s ease, opacity 0.22s ease, filter 0.22s ease;
+}
+
+.duel-slot.empty {
+  visibility: hidden;
+}
+
+.duel-slot.active {
+  transform: translateY(-6px) scale(1.04);
+  opacity: 1;
+  filter: brightness(1.05);
+}
+
+.duel-slot.dimmed {
+  transform: translateY(4px) scale(0.92);
+  opacity: 0.58;
+  filter: brightness(0.62) saturate(0.7);
+}
+
+.duel-slot.dramatic .duel-portrait-frame {
+  box-shadow: 0 0 22px rgba(242, 198, 98, 0.65), 0 6px 18px rgba(0, 0, 0, 0.75);
+  animation: dramaticShake 0.34s ease;
+}
+
+@keyframes dramaticShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  55% { transform: translateX(4px); }
+  80% { transform: translateX(-2px); }
+}
+
+.duel-portrait-frame {
+  width: clamp(92px, 24vw, 134px);
+  height: clamp(92px, 24vw, 134px);
+  border-radius: 6px;
+  border: 2.5px solid var(--brass-mid);
   overflow: hidden;
   background: var(--bg-panel-inset);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72);
 }
 
-.dialogue-portrait img {
+.duel-portrait-frame.faction-quauda {
+  border-color: #69a7f2;
+}
+
+.duel-portrait-frame.faction-raul {
+  border-color: #e06c74;
+}
+
+.duel-portrait-frame.faction-cornell {
+  border-color: #5fd1a5;
+}
+
+.duel-portrait-frame img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
 
-.dialogue-speaker-meta {
-  flex: 1;
+.duel-nameplate {
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(10, 16, 26, 0.88);
+  border: 1px solid var(--steel-line);
+  font-family: var(--font-serif);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dialogue-card {
+  width: 100%;
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(
+    180deg,
+    rgba(24, 36, 52, 0.96) 0%,
+    rgba(13, 21, 32, 0.98) 100%
+  );
+}
+
+.dialogue-card.dramatic-card {
+  border-color: var(--brass-bright);
+  box-shadow:
+    inset 0 0 0 1px rgba(236, 208, 140, 0.4),
+    0 0 24px rgba(194, 155, 77, 0.28);
+}
+
+.dialogue-speaker-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--steel-line);
+  padding-bottom: 6px;
+}
+
+.dialogue-speaker-ident {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
 }
 
 .dialogue-speaker-name {
   font-family: var(--font-serif);
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 900;
-  color: var(--brass-bright);
 }
 
 .dialogue-speaker-title {
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   color: var(--text-secondary);
-  margin-bottom: 6px;
+}
+
+.dialogue-faction-tag {
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dialogue-faction-tag.faction-quauda {
+  background: var(--quauda-soft);
+  border: 1px solid var(--quauda);
+  color: #a9d1ff;
+}
+
+.dialogue-faction-tag.faction-raul {
+  background: var(--raul-soft);
+  border: 1px solid var(--raul);
+  color: #ffb2b6;
+}
+
+.dialogue-faction-tag.faction-cornell {
+  background: var(--cornell-soft);
+  border: 1px solid var(--cornell);
+  color: #9bf0cf;
 }
 
 .dialogue-text {
   margin: 0;
-  font-size: 0.93rem;
-  line-height: 1.62;
+  font-size: 0.91rem;
+  line-height: 1.64;
   color: var(--text-primary);
-  min-height: 62px;
+  min-height: 66px;
+}
+
+.dialogue-text.dramatic-text {
+  font-weight: 700;
+  color: #fff6de;
+}
+
+.dialogue-cursor {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.72rem;
+  color: var(--brass-bright);
+  animation: blinkCursor 0.9s infinite;
+}
+
+@keyframes blinkCursor {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
 }
 
 .dialogue-footer {
@@ -643,6 +948,101 @@
   gap: 8px;
   border-top: 1px solid var(--steel-line);
   padding-top: 8px;
+}
+
+/* 대사 회상(Backlog) 오버레이 */
+.backlog-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 9, 15, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  z-index: 65;
+}
+
+.backlog-modal {
+  max-height: 82dvh;
+}
+
+.backlog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.backlog-item {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 5px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+}
+
+.backlog-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--brass-dark);
+  flex-shrink: 0;
+}
+
+.backlog-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.backlog-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.backlog-speaker {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.backlog-speaker small {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.backlog-body p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+/* 모바일 가로 모드에서 회화창 세로 공간 컴팩트 최적화 */
+@media (max-height: 460px) {
+  .duel-portrait-frame {
+    width: 78px;
+    height: 78px;
+  }
+  .dialogue-duel-stage {
+    min-height: 84px;
+  }
+  .dialogue-text {
+    min-height: 44px;
+    font-size: 0.84rem;
+    line-height: 1.48;
+  }
+  .dialogue-card {
+    padding: 8px 12px;
+    gap: 5px;
+  }
 }
 
 /* ============================================================================
@@ -722,7 +1122,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 전투 컷씬 모달 */
+/* ============================================================================
+ * 전투 컷씬 모달 + 지휘관 컷인 대사 배너
+ * ============================================================================ */
 .cutscene-card {
   width: 100%;
   max-width: 720px;
@@ -737,7 +1139,7 @@
   grid-template-columns: 1fr auto 1fr;
   gap: 8px;
   align-items: center;
-  padding: 10px 12px;
+  padding: 9px 12px;
   background: #101824;
   border-bottom: 1px solid var(--brass-dark);
 }
@@ -745,11 +1147,17 @@
 .cutscene-side {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .cutscene-side.right {
   text-align: right;
+}
+
+.cutscene-stage-wrap {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
 }
 
 .cutscene-canvas {
@@ -759,14 +1167,660 @@
   background: #0b111a;
 }
 
+.cutscene-cutin {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 5px;
+  background: linear-gradient(
+    90deg,
+    rgba(11, 20, 34, 0.92) 0%,
+    rgba(18, 32, 52, 0.84) 74%,
+    rgba(11, 20, 34, 0.36) 100%
+  );
+  border-left: 3.5px solid var(--brass-bright);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.6);
+  animation: cutinSlide 0.22s ease-out forwards;
+  transition: opacity 0.22s ease;
+  pointer-events: none;
+}
+
+.cutscene-cutin.faction-quauda {
+  border-left-color: #69a7f2;
+}
+
+.cutscene-cutin.faction-raul {
+  border-left-color: #e06c74;
+}
+
+.cutscene-cutin.faction-cornell {
+  border-left-color: #5fd1a5;
+}
+
+.cutscene-cutin.fade-out {
+  opacity: 0;
+}
+
+@keyframes cutinSlide {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.cutin-portrait {
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+  border: 1.5px solid var(--brass-bright);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #0d1522;
+}
+
+.cutin-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cutin-body {
+  min-width: 0;
+}
+
+.cutin-name {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.cutin-shout {
+  font-family: var(--font-serif);
+  font-size: clamp(0.76rem, 2.3vw, 0.9rem);
+  font-weight: 700;
+  color: #fff8e6;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  margin-top: 1px;
+  line-height: 1.28;
+}
+
 .cutscene-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 8px 12px;
   background: #101824;
   border-top: 1px solid var(--steel-line);
+  font-size: 0.78rem;
+}
+
+/* ============================================================================
+ * 난이도 선택 스위치 & 전술 등급 스탬프
+ * ============================================================================ */
+.difficulty-box {
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+  border-radius: 5px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.difficulty-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.difficulty-toggle.compact {
+  display: inline-flex;
+  background: var(--bg-panel-inset);
+  padding: 2px;
+  border-radius: 5px;
+  border: 1px solid var(--steel-line);
+}
+
+.diff-pill {
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: rgba(20, 31, 46, 0.8);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.diff-pill.active {
+  color: #fff8e3;
+  background: linear-gradient(180deg, #32598d 0%, #1d385c 100%);
+  border-color: var(--brass-mid);
+}
+
+.difficulty-desc {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.grade-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--brass-dark);
+}
+
+.grade-stamp {
+  font-family: var(--font-display);
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 2px solid;
+  flex-shrink: 0;
+}
+
+.grade-stamp.large {
+  width: 50px;
+  height: 50px;
+  font-size: 1.75rem;
+}
+
+.grade-stamp.small {
+  width: 34px;
+  height: 34px;
+  font-size: 1.1rem;
+}
+
+.grade-s {
+  color: #ffe799;
+  border-color: #f0c966;
+  background: rgba(196, 150, 48, 0.28);
+  box-shadow: 0 0 12px rgba(240, 201, 102, 0.32);
+}
+
+.grade-a {
+  color: #93ccff;
+  border-color: #5ca2eb;
+  background: rgba(45, 104, 184, 0.28);
+}
+
+.grade-b {
+  color: #8be8bf;
+  border-color: #4eb88b;
+  background: rgba(43, 122, 94, 0.28);
+}
+
+.grade-c {
+  color: #d0d7e2;
+  border-color: #7c8ca3;
+  background: rgba(90, 104, 126, 0.25);
+}
+
+/* ============================================================================
+ * 아대륙 훠리스 전략 세계지도 캠페인 화면
+ * ============================================================================ */
+.campaign-screen {
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at top, #172538 0%, #0a1019 72%);
+  overflow: hidden;
+}
+
+.campaign-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) 8px
+    calc(12px + var(--safe-left));
+  background: linear-gradient(180deg, #1b283a 0%, #111a26 100%);
+  border-bottom: 1px solid var(--brass-dark);
+}
+
+.campaign-top-left {
+  min-width: 0;
+}
+
+.campaign-heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(0.96rem, 3.2vw, 1.25rem);
+  color: #f7f0dc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campaign-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.campaign-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px calc(12px + var(--safe-right)) calc(16px + var(--safe-bottom))
+    calc(12px + var(--safe-left));
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  align-content: start;
+}
+
+@media (min-width: 900px) {
+  .campaign-body {
+    grid-template-columns: 1.38fr 1fr;
+    align-items: start;
+    align-content: center;
+  }
+}
+
+.world-map-frame {
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.world-map-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 800 / 460;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1.5px solid var(--brass-dark);
+  background: #0d1826;
+}
+
+.world-map-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.world-map-routes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.world-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #27426b 0%, #15253d 100%);
+  border: 2px solid #9ab9e0;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.72);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+  z-index: 3;
+}
+
+.world-pin.cleared {
+  border-color: var(--brass-bright);
+  background: linear-gradient(180deg, #9c7426 0%, #5c4112 100%);
+}
+
+.world-pin.selected {
+  transform: translate(-50%, -50%) scale(1.18);
+  border-color: #fff2be;
+  box-shadow:
+    0 0 0 4px rgba(236, 208, 140, 0.34),
+    0 4px 14px rgba(0, 0, 0, 0.85);
+  z-index: 5;
+}
+
+.world-pin-grade {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 0.62rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid;
+}
+
+.world-pin-label {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(9, 15, 24, 0.88);
+  border: 1px solid var(--steel-line);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.world-pin.selected .world-pin-label {
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+@media (max-width: 600px) {
+  .campaign-topbar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .campaign-top-left {
+    flex: 1 1 100%;
+  }
+  .campaign-top-left .title-eyebrow {
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+  }
+  .campaign-top-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .world-pin {
+    width: 26px;
+    height: 26px;
+    font-size: 0.72rem;
+    border-width: 1.8px;
+  }
+  .world-pin-label {
+    font-size: 0.56rem;
+    padding: 0 4px;
+    top: calc(100% + 2px);
+  }
+}
+
+.campaign-progress-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  padding: 4px 2px 0;
+}
+
+.campaign-progress-bar b {
+  color: var(--text-primary);
+}
+
+.campaign-intel {
+  border-radius: 6px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.intel-meta {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.intel-subtitle {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #9bc8ff;
+}
+
+.intel-summary {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.62;
+  color: var(--text-primary);
+}
+
+.intel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.intel-box {
+  padding: 8px 9px;
+  border-radius: 5px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.intel-box.victory {
+  background: rgba(45, 104, 184, 0.16);
+  border: 1px solid var(--quauda);
+}
+
+.intel-box.victory strong {
+  color: #8ac2ff;
+}
+
+.intel-box.defeat {
+  background: rgba(181, 52, 60, 0.16);
+  border: 1px solid var(--raul);
+}
+
+.intel-box.defeat strong {
+  color: #ff969c;
+}
+
+.intel-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+  font-size: 0.73rem;
+  color: var(--brass-bright);
+}
+
+/* ============================================================================
+ * 전장 대대 편제표 모달 (UnitRosterModal)
+ * ============================================================================ */
+.roster-modal {
+  max-width: 620px;
+}
+
+.roster-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.roster-tab {
+  min-height: 36px;
+  border-radius: 4px;
   font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+  color: var(--text-secondary);
+}
+
+.roster-tab.active.quauda {
+  background: var(--quauda-soft);
+  border-color: var(--quauda);
+  color: #a9d1ff;
+}
+
+.roster-tab.active.enemy {
+  background: var(--raul-soft);
+  border-color: var(--raul);
+  color: #ffb2b6;
+}
+
+.roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 56dvh;
+  overflow-y: auto;
+}
+
+.roster-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px;
+  border-radius: 5px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+  cursor: pointer;
+}
+
+.roster-card.selected {
+  border-color: var(--brass-bright);
+  background: rgba(45, 76, 118, 0.32);
+}
+
+.roster-portrait {
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  border: 1.5px solid var(--brass-mid);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.roster-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.roster-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.roster-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.roster-name {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.roster-badge {
+  font-size: 0.64rem;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+.roster-badge.charged {
+  background: rgba(164, 72, 224, 0.28);
+  border: 1px solid #d58cff;
+  color: #f0ccff;
+}
+
+.roster-badge.target {
+  background: rgba(204, 52, 60, 0.3);
+  border: 1px solid #ff8c92;
+  color: #ffc2c6;
+}
+
+.roster-sub-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.71rem;
+  color: var(--text-secondary);
+}
+
+.roster-hp-track {
+  position: relative;
+  height: 14px;
+  border-radius: 3px;
+  background: #0a1019;
+  border: 1px solid var(--steel-line);
+  overflow: hidden;
+}
+
+.roster-hp-fill {
+  height: 100%;
+  opacity: 0.78;
+}
+
+.roster-hp-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.roster-inspect-btn {
+  flex-shrink: 0;
+  min-height: 36px;
 }
 
 /* 미니맵 모달 */
@@ -795,11 +1849,14 @@
 
 .ending-panel {
   max-width: 600px;
+  max-height: 90dvh;
+  overflow-y: auto;
   margin: auto;
-  padding: 24px 20px;
+  padding: 22px 18px;
   border-radius: 8px;
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
+
