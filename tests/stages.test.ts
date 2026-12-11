@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../src/data/characters';
-import { PORTRAIT_URLS, SCENE_URLS } from '../src/data/portraitAssets';
+import { PORTRAIT_URLS, SCENE_URLS, TITLE_BG_URL } from '../src/data/portraitAssets';
 import { CAMPAIGN_STAGES } from '../src/data/stages';
 import { getActionRangeTiles, previewCombat } from '../src/engine/combat';
 import { TERRAIN_SPECS } from '../src/engine/constants';
@@ -232,5 +232,44 @@ describe('5스테이지 캠페인 데이터 무결성, 스토리·에셋 검증 
       const alivePlayers = state.units.filter((u) => u.troops > 0 && u.faction === 'quauda');
       expect(alivePlayers.length).toBeGreaterThan(0);
     }
+  });
+
+  it('20인 초상화 및 6종 회화 배경·타이틀 일러스트가 모두 통일된 JPEG 에셋으로 매핑되어 있다', () => {
+    const portraitKeys = Object.keys(PORTRAIT_URLS);
+    expect(portraitKeys.length).toBe(20);
+    for (const key of portraitKeys) {
+      const url = PORTRAIT_URLS[key];
+      expect(url, `Portrait ${key} missing`).toBeTruthy();
+      expect(url.includes('.svg'), `Portrait ${key} should not use legacy SVG`).toBe(false);
+    }
+
+    const sceneKeys = Object.keys(SCENE_URLS) as Array<keyof typeof SCENE_URLS>;
+    expect(sceneKeys.length).toBe(6);
+    for (const key of sceneKeys) {
+      const url = SCENE_URLS[key];
+      expect(url, `Scene ${key} missing`).toBeTruthy();
+      expect(url.includes('.svg'), `Scene ${key} should not use legacy SVG`).toBe(false);
+    }
+
+    expect(TITLE_BG_URL).toBeTruthy();
+    expect(TITLE_BG_URL.includes('.svg')).toBe(false);
+  });
+
+  it('군사 연감·인물 도감용 20인 지휘관 프로필·사단/대대 행렬 계수가 빠짐없이 완비되어 있다', () => {
+    const charKeys = Object.keys(CHARACTERS);
+    expect(charKeys.length).toBe(20);
+    for (const key of charKeys) {
+      const ch = CHARACTERS[key];
+      expect(PORTRAIT_URLS[ch.id], `Portrait missing for ${key}`).toBeTruthy();
+      expect(ch.portraitUrl, `portraitUrl missing for ${key}`).toBeTruthy();
+      expect(ch.name.trim().length).toBeGreaterThan(1);
+      expect(ch.title.trim().length).toBeGreaterThan(1);
+      expect(ch.bio.trim().length).toBeGreaterThan(10);
+      expect(ch.divisionStats.meleeAtk).toBeGreaterThan(0);
+      expect(ch.battalionStats.fireDef).toBeGreaterThan(0);
+    }
+    // 원작 고증 리시너(남성 3고아 용기병 대장) 및 에디우스(쿼다 재상) 프로필 확인
+    expect(CHARACTERS.risina.bio).toContain('용기병');
+    expect(CHARACTERS.edius.title).toContain('재상');
   });
 });

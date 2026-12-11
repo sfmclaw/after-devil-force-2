@@ -159,6 +159,11 @@ export interface MoveAnimationState {
   durationMs: number;
 }
 
+export interface CombatModifierTag {
+  label: string;
+  tone: 'good' | 'warn' | 'neutral';
+}
+
 export interface CombatPreview {
   actionType: CombatActionType;
   attackerId: string;
@@ -173,6 +178,7 @@ export interface CombatPreview {
   estimatedDefenderMoraleLoss: number;
   estimatedAttackerTroopLoss: number;
   estimatedAttackerMoraleLoss: number;
+  modifiers: CombatModifierTag[];
 }
 
 export interface CombatResult {

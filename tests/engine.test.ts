@@ -477,4 +477,102 @@ describe('원작 핵심 전술 규칙 및 고도화 엔진 검증', () => {
     expect(getBattleShout('gerda', 'magic', false)).toBeTruthy();
     expect(getBattleShout('neyuf', 'volley', false)).toBeTruthy();
   });
+
+  it('전투 프리뷰 보정 배지(modifiers)가 지휘권·측후방·진형·저사기·탄약부족 요인을 정확히 반환한다', () => {
+    const grid = parseTerrainGrid(['...', '...', '...']);
+    const hq = createBattalion({
+      id: 'hq_m',
+      name: '1사단 직영',
+      commanderId: 'ryudas',
+      faction: 'quauda',
+      divisionId: 'div_m',
+      divisionName: '1사단',
+      isDivisionHQ: true,
+      unitClass: 'infantry',
+      x: 0,
+      y: 0,
+      facing: 'E',
+      troops: 900,
+    });
+    const atk = createBattalion({
+      id: 'atk_m',
+      name: '종렬 돌격대',
+      commanderId: 'officer_quauda',
+      faction: 'quauda',
+      divisionId: 'div_m',
+      divisionName: '1사단',
+      divisionLeaderId: 'ryudas',
+      unitClass: 'infantry',
+      x: 0,
+      y: 1,
+      facing: 'E',
+      formation: 'column',
+      troops: 900,
+    });
+    const enemy = createBattalion({
+      id: 'def_m',
+      name: '동요 보병',
+      commanderId: 'officer_raul',
+      faction: 'raul',
+      divisionId: 'r_m',
+      divisionName: '라울',
+      unitClass: 'infantry',
+      x: 1,
+      y: 1,
+      facing: 'E', // 후방 피격
+      formation: 'line',
+      troops: 800,
+      morale: 15,
+    });
+
+    const meleePrev = previewCombat(atk, enemy, 'melee', [hq, atk, enemy], grid);
+    const meleeLabels = meleePrev.modifiers.map((m) => m.label);
+    expect(meleeLabels.some((l) => l.includes('사단 지휘권'))).toBe(true);
+    expect(meleeLabels.some((l) => l.includes('후방 강타'))).toBe(true);
+    expect(meleeLabels.some((l) => l.includes('종렬 돌격'))).toBe(true);
+    expect(meleeLabels.some((l) => l.includes('적 저사기'))).toBe(true);
+
+    const lowAmmoAtk = { ...atk, ammo: 18 };
+    const firePrev = previewCombat(lowAmmoAtk, enemy, 'fire', [hq, lowAmmoAtk, enemy], grid);
+    expect(firePrev.modifiers.some((m) => m.tone === 'warn' && m.label.includes('잔여 탄약'))).toBe(true);
+  });
+
+  it('성채(castle) 타일에서 아군 다음 턴 진입 시 탄약 +20발 자동 보급 및 사기 추가 회복이 적용된다', () => {
+    const baseState = initStageState(
+      STAGE_1,
+      { ...DEFAULT_SETTINGS, skipCutscene: true, soundEnabled: false },
+      [],
+      true
+    );
+    // 제1장 성채 타일 좌표 탐색
+    let castleCoord: { x: number; y: number } | null = null;
+    for (let y = 0; y < STAGE_1.height; y++) {
+      for (let x = 0; x < STAGE_1.width; x++) {
+        if (STAGE_1.grid[y][x] === 'castle') {
+          castleCoord = { x, y };
+          break;
+        }
+      }
+      if (castleCoord) break;
+    }
+    expect(castleCoord).not.toBeNull();
+
+    const ally = baseState.units.find((u) => u.faction === 'quauda' && u.unitClass !== 'mage')!;
+    const placedUnits = baseState.units.map((u) =>
+      u.id === ally.id
+        ? { ...u, x: castleCoord!.x, y: castleCoord!.y, ammo: 35, maxAmmo: 100, morale: 60 }
+        : u.x === castleCoord!.x && u.y === castleCoord!.y
+          ? { ...u, troops: 0 }
+          : u
+    );
+
+    const nextTurn = startNextPlayerTurn(
+      { ...baseState, screen: 'battle', units: placedUnits },
+      STAGE_1
+    );
+    const resupplied = nextTurn.units.find((u) => u.id === ally.id)!;
+    expect(resupplied.ammo).toBe(55); // 35 + 20
+    expect(resupplied.morale).toBeGreaterThanOrEqual(68); // 기본 회복 + 성채 +4
+    expect(nextTurn.battleLog.some((msg) => msg.includes('탄약 +20발 보급'))).toBe(true);
+  });
 });

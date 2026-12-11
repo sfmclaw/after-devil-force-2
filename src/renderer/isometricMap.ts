@@ -341,6 +341,57 @@ export function renderIsometricBattlefield(p: MapRenderParams): void {
     );
   }
 
+  // 3.5) 사단 지휘 연계선 (선택된 부대 ↔ 소속 사단 직영대대★)
+  if (p.selectedUnitId) {
+    const selItem = sortedUnits.find((it) => it.unit.id === p.selectedUnitId);
+    if (selItem && !selItem.unit.isDivisionHQ) {
+      const hqItem = sortedUnits.find(
+        (it) =>
+          it.unit.faction === selItem.unit.faction &&
+          it.unit.divisionId === selItem.unit.divisionId &&
+          it.unit.isDivisionHQ
+      );
+      if (hqItem) {
+        const cmd = findDivisionCommandStatus(selItem.unit, units);
+        const from = gridToWorld(hqItem.gx, hqItem.gy);
+        const to = gridToWorld(selItem.gx, selItem.gy);
+        const midX = (from.wx + to.wx) / 2;
+        const midY = (from.wy + to.wy) / 2 - 22;
+
+        ctx.save();
+        ctx.strokeStyle = cmd.inAura
+          ? 'rgba(248, 214, 114, 0.85)'
+          : 'rgba(130, 182, 248, 0.72)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.lineDashOffset = -(timeMs * 0.025);
+        ctx.beginPath();
+        ctx.moveTo(from.wx, from.wy - 14);
+        ctx.quadraticCurveTo(midX, midY, to.wx, to.wy - 14);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 중간 거리 배지
+        const label = cmd.inAura
+          ? `★지휘 ${cmd.distance}칸`
+          : `이탈 ${cmd.distance}칸`;
+        ctx.font = 'bold 8.5px "Noto Sans KR", sans-serif';
+        const tw = ctx.measureText(label).width + 10;
+        const bx = midX - tw / 2;
+        const by = (from.wy + to.wy) / 2 - 22;
+        ctx.fillStyle = 'rgba(10, 16, 26, 0.9)';
+        ctx.fillRect(bx, by - 7, tw, 14);
+        ctx.strokeStyle = cmd.inAura ? '#f2cc66' : '#79b2f5';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, by - 7, tw, 14);
+        ctx.fillStyle = cmd.inAura ? '#ffe799' : '#b8d7ff';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, midX, by + 3);
+        ctx.restore();
+      }
+    }
+  }
+
   // 4) 필드 부유 팝업 (병참 폭파, 요격 피해, 마력 충전 등)
   for (const pop of p.fieldPopups) {
     const age = timeMs - pop.createdAt;

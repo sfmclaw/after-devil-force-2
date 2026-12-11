@@ -66,6 +66,7 @@ interface BattlefieldViewProps {
   onOpenUnitInfo: (unit: Battalion) => void;
   onOpenMinimap: () => void;
   onOpenRoster: () => void;
+  onOpenCodex: () => void;
   onOpenManual: () => void;
   onSaveManual: () => void;
   onToggleSound: () => void;
@@ -106,6 +107,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
   onOpenUnitInfo,
   onOpenMinimap,
   onOpenRoster,
+  onOpenCodex,
   onOpenManual,
   onSaveManual,
   onToggleSound,
@@ -745,6 +747,16 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
               <span>💾 현재 전장 수동 저장</span>
             </button>
             <button
+              id="btn-battle-codex"
+              className="dropdown-item"
+              onClick={() => {
+                setShowMenu(false);
+                onOpenCodex();
+              }}
+            >
+              <span>📚 인물·군사 도감</span>
+            </button>
+            <button
               id="btn-battle-manual"
               className="dropdown-item"
               onClick={() => {
@@ -951,22 +963,36 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                   )
                 </div>
                 {pendingCombatPreview.preview.canExecute ? (
-                  <div className="tabular">
-                    예상 적 피해: 병력{' '}
-                    <b style={{ color: '#ff8a8a' }}>
-                      -{pendingCombatPreview.preview.estimatedDefenderTroopLoss}
-                    </b>
-                    , 사기{' '}
-                    <b style={{ color: '#ffd966' }}>
-                      -{pendingCombatPreview.preview.estimatedDefenderMoraleLoss}
-                    </b>
-                    {pendingCombatPreview.preview.canCounter && (
-                      <span>
-                        {' '}
-                        · 반격 -{pendingCombatPreview.preview.estimatedAttackerTroopLoss}
-                      </span>
+                  <>
+                    <div className="tabular">
+                      예상 적 피해: 병력{' '}
+                      <b style={{ color: '#ff8a8a' }}>
+                        -{pendingCombatPreview.preview.estimatedDefenderTroopLoss}
+                      </b>
+                      , 사기{' '}
+                      <b style={{ color: '#ffd966' }}>
+                        -{pendingCombatPreview.preview.estimatedDefenderMoraleLoss}
+                      </b>
+                      {pendingCombatPreview.preview.canCounter && (
+                        <span>
+                          {' '}
+                          · 반격 -{pendingCombatPreview.preview.estimatedAttackerTroopLoss}
+                        </span>
+                      )}
+                    </div>
+                    {pendingCombatPreview.preview.modifiers.length > 0 && (
+                      <div className="combat-mod-row">
+                        {pendingCombatPreview.preview.modifiers.map((mod, idx) => (
+                          <span
+                            key={idx}
+                            className={`combat-mod-chip ${mod.tone}`}
+                          >
+                            {mod.label}
+                          </span>
+                        ))}
+                      </div>
                     )}
-                  </div>
+                  </>
                 ) : (
                   <div style={{ color: '#ff969c' }}>
                     {pendingCombatPreview.preview.blockedReason}
@@ -1053,7 +1079,14 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                     </span>
                     {selectedUnit.unitClass !== 'mage' && (
                       <span>
-                        탄약 <b>{selectedUnit.ammo}</b>
+                        탄약{' '}
+                        <b
+                          style={{
+                            color: selectedUnit.ammo < 25 ? '#ff9c9c' : undefined,
+                          }}
+                        >
+                          {selectedUnit.ammo}
+                        </b>
                       </span>
                     )}
                     {selectedUnit.unitClass === 'dragoon' && (
@@ -1220,7 +1253,15 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                       }}
                     >
                       <span>일제사격</span>
-                      <small>AP {volleyAp}·탄25</small>
+                      <small
+                        style={{
+                          color: selectedUnit.ammo < 25 ? '#ff9c9c' : undefined,
+                        }}
+                      >
+                        {selectedUnit.ammo < 25
+                          ? `탄약부족(${selectedUnit.ammo})`
+                          : `AP ${volleyAp}·탄25`}
+                      </small>
                     </button>
                     <button
                       id="btn-cmd-melee"

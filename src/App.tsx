@@ -4,6 +4,7 @@ import { BattleCutsceneModal } from './components/BattleCutsceneModal';
 import { BattlefieldView } from './components/BattlefieldView';
 import { BriefingModal } from './components/BriefingModal';
 import { CampaignMapScreen } from './components/CampaignMapScreen';
+import { CodexModal } from './components/CodexModal';
 import { EventDialog } from './components/EventDialog';
 import { MinimapModal } from './components/MinimapModal';
 import { TacticsManualModal } from './components/TacticsManualModal';
@@ -58,6 +59,7 @@ export const App: React.FC = () => {
   const [infoUnit, setInfoUnit] = useState<Battalion | null>(null);
   const [showMinimap, setShowMinimap] = useState(false);
   const [showRoster, setShowRoster] = useState(false);
+  const [showCodex, setShowCodex] = useState(false);
   const [showManual, setShowManual] = useState(false);
   const [cameraFocusTarget, setCameraFocusTarget] = useState<GridCoord | null>(
     null
@@ -140,7 +142,7 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [state.phaseBanner]);
 
-  // 적 페이즈 AI 순차 실행 루프 (부대 이동 애니메이션 + 카메라 자동 추적 포함)
+  // 적 페이즈 AI 순차 실행 루프 (부대 이동 애니메이션 + 카메라 자동 추적 + 성채 보급 팝업 포함)
   useEffect(() => {
     if (
       state.screen !== 'battle' ||
@@ -154,6 +156,7 @@ export const App: React.FC = () => {
 
     const timer = window.setTimeout(() => {
       let animPayload: { unitId: string; path: GridCoord[]; focus?: GridCoord } | null = null;
+      const resupplyPopups: Array<{ x: number; y: number; gained: number }> = [];
 
       setState((prev) => {
         const curStage = getStageById(prev.stageId);
@@ -178,6 +181,17 @@ export const App: React.FC = () => {
 
         if (done) {
           const nextPlayerState = startNextPlayerTurn(afterStep, curStage);
+          for (const nextUnit of nextPlayerState.units) {
+            if (nextUnit.faction !== 'quauda' || nextUnit.troops <= 0) continue;
+            const prevUnit = afterStep.units.find((u) => u.id === nextUnit.id);
+            if (prevUnit && nextUnit.ammo > prevUnit.ammo) {
+              resupplyPopups.push({
+                x: nextUnit.x,
+                y: nextUnit.y,
+                gained: nextUnit.ammo - prevUnit.ammo,
+              });
+            }
+          }
           saveGameToSlot('autosave', nextPlayerState, curStage.title);
           setSaveSlots(loadSaveSlots());
           return nextPlayerState;
@@ -198,6 +212,12 @@ export const App: React.FC = () => {
           setCameraFocusTarget({ ...p.focus });
         }
       }
+
+      if (resupplyPopups.length > 0) {
+        for (const pop of resupplyPopups) {
+          spawnFieldPopup(pop.x, pop.y, `📦 보급 +${pop.gained}`, '#7fe8b7');
+        }
+      }
     }, 420);
 
     return () => window.clearTimeout(timer);
@@ -209,6 +229,7 @@ export const App: React.FC = () => {
     state.phaseBanner,
     state.units,
     triggerMoveAnimation,
+    spawnFieldPopup,
   ]);
 
   const handleStartStage = useCallback((stageId: number) => {
@@ -536,6 +557,7 @@ export const App: React.FC = () => {
           onStartStage={handleStartStage}
           onLoadSlot={handleLoadSlot}
           onChangeDifficulty={handleChangeDifficulty}
+          onOpenCodex={() => setShowCodex(true)}
           onOpenManual={() => setShowManual(true)}
           onToggleSound={handleToggleSound}
         />
@@ -548,6 +570,7 @@ export const App: React.FC = () => {
           difficulty={state.settings.difficulty}
           onChangeDifficulty={handleChangeDifficulty}
           onStartStage={handleStartStage}
+          onOpenCodex={() => setShowCodex(true)}
           onBackToTitle={() => {
             soundEngine.playSfx('click');
             setState((prev) => ({ ...prev, screen: 'title' }));
@@ -576,6 +599,7 @@ export const App: React.FC = () => {
           onOpenUnitInfo={(u) => setInfoUnit(u)}
           onOpenMinimap={() => setShowMinimap(true)}
           onOpenRoster={() => setShowRoster(true)}
+          onOpenCodex={() => setShowCodex(true)}
           onOpenManual={() => setShowManual(true)}
           onSaveManual={handleSaveManual}
           onToggleSound={handleToggleSound}
@@ -851,6 +875,9 @@ export const App: React.FC = () => {
           onClose={() => setShowMinimap(false)}
         />
       )}
+
+      {/* 아대륙 훠리스 군사 연감 & 인물 도감 모달 */}
+      {showCodex && <CodexModal onClose={() => setShowCodex(false)} />}
 
       {/* 전술 교범 모달 */}
       {showManual && <TacticsManualModal onClose={() => setShowManual(false)} />}

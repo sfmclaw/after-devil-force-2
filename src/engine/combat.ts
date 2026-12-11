@@ -477,6 +477,44 @@ export function previewCombat(
   atkTroopLoss = Math.min(attacker.troops, Math.max(0, atkTroopLoss));
   atkMoraleLoss = Math.min(attacker.morale, Math.max(0, atkMoraleLoss));
 
+  // 원작 전술 보정 요인 배지 생성
+  const modifiers: CombatPreview['modifiers'] = [];
+  if (atkEff.inCommandAura) {
+    modifiers.push({ label: '사단 지휘권', tone: 'good' });
+  } else {
+    modifiers.push({ label: '지휘 이탈 1.0×', tone: 'warn' });
+  }
+  if (relativeFacing === 'rear') {
+    modifiers.push({ label: '후방 강타 1.45×', tone: 'good' });
+  } else if (relativeFacing === 'side') {
+    modifiers.push({ label: '측면 기습 1.25×', tone: 'good' });
+  }
+  if (actionType === 'melee' && attacker.formation === 'column') {
+    modifiers.push({ label: '종렬 돌격 1.60×', tone: 'good' });
+  } else if ((actionType === 'fire' || actionType === 'volley') && attacker.formation === 'line') {
+    modifiers.push({ label: '횡렬 사격 1.45×', tone: 'good' });
+  } else if (actionType === 'melee' && attacker.formation === 'wedge') {
+    modifiers.push({ label: '설형 돌파 1.20×', tone: 'good' });
+  }
+  if (actionType === 'magic' && defender.formation === 'skirmish') {
+    modifiers.push({ label: '적 산개 마방 1.65×', tone: 'warn' });
+  }
+  if (actionType === 'melee' && defender.morale < 50) {
+    modifiers.push({
+      label: defender.morale <= 0 ? '적 와해 2.85×' : defender.morale < 25 ? '적 저사기 2.05×' : '적 사기저하 1.45×',
+      tone: 'good',
+    });
+  }
+  if (defenderIsFragileMage) {
+    modifiers.push({ label: '마도병 즉각 섬멸', tone: 'good' });
+  }
+  if (actionType === 'grenade') {
+    modifiers.push({ label: '척탄·반격불가', tone: 'good' });
+  }
+  if (ammoCost > 0 && attacker.ammo - ammoCost < 25) {
+    modifiers.push({ label: `잔여 탄약 ${Math.max(0, attacker.ammo - ammoCost)}`, tone: 'warn' });
+  }
+
   return {
     actionType,
     attackerId: attacker.id,
@@ -491,6 +529,7 @@ export function previewCombat(
     estimatedDefenderMoraleLoss: defMoraleLoss,
     estimatedAttackerTroopLoss: atkTroopLoss,
     estimatedAttackerMoraleLoss: atkMoraleLoss,
+    modifiers,
   };
 }
 

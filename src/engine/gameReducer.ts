@@ -828,15 +828,30 @@ export function startNextPlayerTurn(
 ): GameState {
   const nextTurn = state.turn + 1;
   const diffBonus = state.settings.difficulty === 'strategist' ? 3 : 0;
+  const newLogs: string[] = [];
 
   let units = state.units.map((u) => {
     if (u.troops <= 0) return u;
     if (u.faction === 'quauda') {
       const cmd = findDivisionCommandStatus(u, state.units);
-      const moraleRecover = (u.morale > 0 ? (cmd.inAura ? 8 : 4) : 4) + diffBonus;
+      const onCastle = state.grid[u.y]?.[u.x] === 'castle';
+      const castleMoraleBonus = onCastle ? 4 : 0;
+      const moraleRecover =
+        (u.morale > 0 ? (cmd.inAura ? 8 : 4) : 4) + diffBonus + castleMoraleBonus;
+
+      let nextAmmo = u.ammo;
+      if (onCastle && u.unitClass !== 'mage' && u.ammo < u.maxAmmo) {
+        nextAmmo = Math.min(u.maxAmmo, u.ammo + 20);
+        const gained = nextAmmo - u.ammo;
+        if (gained > 0) {
+          newLogs.push(`📦 ${u.name}: 성채 거점에서 탄약 +${gained}발 보급 완료`);
+        }
+      }
+
       return {
         ...u,
         ap: u.maxAp,
+        ammo: nextAmmo,
         morale: Math.min(u.maxMorale, u.morale + moraleRecover),
         actedThisTurn: false,
       };
@@ -848,7 +863,6 @@ export function startNextPlayerTurn(
   const triggeredTurnEvents = [...state.triggeredTurnEvents];
   let activeDialogue = state.activeDialogue;
   let dialogueAfterAction = state.dialogueAfterAction;
-  const newLogs: string[] = [];
 
   for (let idx = 0; idx < stage.reinforcements.length; idx++) {
     const rev = stage.reinforcements[idx];

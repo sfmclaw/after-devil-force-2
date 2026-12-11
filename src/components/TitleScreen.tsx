@@ -15,6 +15,7 @@ interface TitleScreenProps {
   onStartStage: (stageId: number) => void;
   onLoadSlot: (slot: SaveSlotData) => void;
   onChangeDifficulty: (mode: DifficultyMode) => void;
+  onOpenCodex: () => void;
   onOpenManual: () => void;
   onToggleSound: () => void;
 }
@@ -39,6 +40,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartStage,
   onLoadSlot,
   onChangeDifficulty,
+  onOpenCodex,
   onOpenManual,
   onToggleSound,
 }) => {
@@ -162,12 +164,30 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <button id="btn-open-manual" className="adf-btn" onClick={onOpenManual}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr 0.9fr', gap: 6 }}>
+          <button
+            id="btn-open-codex"
+            className="adf-btn"
+            style={{ padding: '8px 6px', fontSize: '0.78rem', borderColor: 'var(--brass-dark)' }}
+            onClick={onOpenCodex}
+          >
+            📚 인물·도감
+          </button>
+          <button
+            id="btn-open-manual"
+            className="adf-btn"
+            style={{ padding: '8px 6px', fontSize: '0.78rem' }}
+            onClick={onOpenManual}
+          >
             📖 전술 교범
           </button>
-          <button id="btn-toggle-sound" className="adf-btn" onClick={onToggleSound}>
-            {soundEnabled ? '🔊 사운드 켜짐' : '🔇 사운드 꺼짐'}
+          <button
+            id="btn-toggle-sound"
+            className="adf-btn"
+            style={{ padding: '8px 6px', fontSize: '0.78rem' }}
+            onClick={onToggleSound}
+          >
+            {soundEnabled ? '🔊 음향' : '🔇 음소거'}
           </button>
         </div>
       </section>

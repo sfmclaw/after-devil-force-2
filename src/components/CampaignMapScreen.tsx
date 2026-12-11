@@ -9,6 +9,7 @@ interface CampaignMapScreenProps {
   difficulty: DifficultyMode;
   onChangeDifficulty: (mode: DifficultyMode) => void;
   onStartStage: (stageId: number) => void;
+  onOpenCodex: () => void;
   onBackToTitle: () => void;
 }
 
@@ -25,6 +26,7 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
   difficulty,
   onChangeDifficulty,
   onStartStage,
+  onOpenCodex,
   onBackToTitle,
 }) => {
   const defaultSelected = (() => {
@@ -70,6 +72,14 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
               전략가 표준
             </button>
           </div>
+          <button
+            id="btn-map-codex"
+            className="icon-btn"
+            onClick={onOpenCodex}
+            title="인물·군사 도감"
+          >
+            📚 도감
+          </button>
           <button
             id="btn-map-back-title"
             className="icon-btn"

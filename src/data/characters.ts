@@ -225,7 +225,7 @@ export const CHARACTERS: Record<string, CharacterProfile> = {
       fireDef: 1.1,
       magicDef: 1.1,
     },
-    bio: '온화한 존댓말 뒤에 무시무시한 용기를 감춘 쿼다 비장의 용기병 지대장(23세).',
+    bio: '선왕 시시스가 거둔 세 고아 중 한 명(23세). 온화하고 정중한 존댓말을 쓰는 청년이지만, 전장에서는 가장 먼저 척탄을 들고 돌파하는 비장의 용기병 지대장.',
     battleShouts: {
       grenade: '실례하겠습니다—척탄 일제 투척! 돌파합니다!!',
       melee: '화룡의 기세로 단숨에 뚫고 지나가겠습니다!',

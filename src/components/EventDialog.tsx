@@ -34,6 +34,7 @@ export const EventDialog: React.FC<EventDialogProps> = ({
   const [index, setIndex] = useState(0);
   const [visibleChars, setVisibleChars] = useState(0);
   const [showBacklog, setShowBacklog] = useState(false);
+  const [autoPlay, setAutoPlay] = useState(false);
 
   const current = lines[index];
 
@@ -41,6 +42,7 @@ export const EventDialog: React.FC<EventDialogProps> = ({
     setIndex(0);
     setVisibleChars(0);
     setShowBacklog(false);
+    setAutoPlay(false);
   }, [lines]);
 
   useEffect(() => {
@@ -51,6 +53,21 @@ export const EventDialog: React.FC<EventDialogProps> = ({
     }, 20);
     return () => window.clearTimeout(timer);
   }, [current, visibleChars, showBacklog]);
+
+  // AUTO 자동 진행 타이머 (타자 완료 후 2.3초 뒤 다음 대사로 자동 전환, 마지막 대사에서는 정지)
+  useEffect(() => {
+    if (!autoPlay || !current || showBacklog) return;
+    if (visibleChars < current.text.length) return;
+    if (index + 1 >= lines.length) {
+      setAutoPlay(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setIndex((prev) => prev + 1);
+      setVisibleChars(0);
+    }, 2300);
+    return () => window.clearTimeout(timer);
+  }, [autoPlay, current, showBacklog, visibleChars, index, lines.length]);
 
   // 현재 인덱스까지 등장한 좌/우 화자 및 현재 배경 계산
   const stageVisuals = useMemo(() => {
@@ -199,15 +216,28 @@ export const EventDialog: React.FC<EventDialogProps> = ({
           </p>
 
           <div className="dialogue-footer">
-            <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }} className="tabular">
-              {index + 1} / {lines.length} · 탭하여 진행
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }} className="tabular">
+              {index + 1}/{lines.length}
+              {autoPlay ? ' · 자동' : ' · 탭'}
             </span>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'nowrap' }}>
+              <button
+                id="btn-dialogue-auto"
+                className={`icon-btn ${autoPlay ? 'auto-active' : ''}`}
+                aria-pressed={autoPlay}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAutoPlay((v) => !v);
+                }}
+              >
+                {autoPlay ? '자동 ON' : '자동'}
+              </button>
               <button
                 id="btn-dialogue-backlog"
                 className="icon-btn"
                 onClick={(e) => {
                   e.stopPropagation();
+                  setAutoPlay(false);
                   setShowBacklog((v) => !v);
                 }}
               >
@@ -218,15 +248,16 @@ export const EventDialog: React.FC<EventDialogProps> = ({
                 className="icon-btn"
                 onClick={(e) => {
                   e.stopPropagation();
+                  setAutoPlay(false);
                   onComplete();
                 }}
               >
-                건너뛰기 ⏭
+                생략 ⏭
               </button>
               <button
                 id="btn-dialogue-next"
                 className="adf-btn adf-btn-primary"
-                style={{ minHeight: 36, padding: '4px 14px', fontSize: '0.8rem' }}
+                style={{ minHeight: 34, padding: '4px 11px', fontSize: '0.78rem' }}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleAdvance();

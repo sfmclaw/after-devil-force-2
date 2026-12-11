@@ -668,8 +668,8 @@ function drawMeleeSlashArcs(
   h: number,
   progress: number
 ): void {
-  if (progress < 0.3 || progress > 0.76) return;
-  const localT = (progress - 0.3) / 0.46;
+  if (progress < 0.3 || progress > 0.78) return;
+  const localT = (progress - 0.3) / 0.48;
   ctx.save();
   for (let i = 0; i < 6; i++) {
     const cx = w * (0.5 + Math.sin(i * 2.1) * 0.1);
@@ -680,6 +680,16 @@ function drawMeleeSlashArcs(
     ctx.beginPath();
     ctx.arc(cx, cy, rad, -Math.PI * 0.4, Math.PI * 0.45);
     ctx.stroke();
+
+    // 금속 격돌 불꽃 스파크
+    for (let s = 0; s < 3; s++) {
+      const ang = (i * 1.3 + s * 2.1) + localT * 5;
+      const dist = 6 + localT * 24;
+      ctx.fillStyle = s === 0 ? '#ffffff' : '#ffcf6b';
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -748,9 +758,14 @@ function drawMagicBeamStrike(
   h: number,
   progress: number
 ): void {
-  if (progress < 0.26 || progress > 0.88) return;
-  const t = (progress - 0.26) / 0.62;
+  if (progress < 0.24 || progress > 0.88) return;
+  const t = (progress - 0.24) / 0.64;
   const alpha = t < 0.72 ? 1 : (1 - t) / 0.28;
+
+  // 마법 발동 시 하늘 암전 비네팅
+  ctx.save();
+  ctx.fillStyle = `rgba(14, 8, 32, ${alpha * 0.36})`;
+  ctx.fillRect(0, 0, w, h);
 
   const beamH = 42 + Math.sin(t * 28) * 11;
   const grad = ctx.createLinearGradient(0, h * 0.62 - beamH, 0, h * 0.62 + beamH);
@@ -772,6 +787,14 @@ function drawMagicBeamStrike(
   ctx.beginPath();
   ctx.arc(w * 0.75, h * 0.64, orbR, 0, Math.PI * 2);
   ctx.fill();
+
+  // 이중 룬 충격파 고리
+  ctx.strokeStyle = `rgba(224, 178, 255, ${alpha * 0.78})`;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(w * 0.75, h * 0.68, orbR * 1.12, orbR * 0.4, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawCutsceneWeather(
