@@ -325,6 +325,9 @@ export type BattleSubMode =
   | 'attack_grenade'
   | 'attack_magic';
 
+export type GraphicsQuality = 'hd' | 'standard';
+export type CameraPitchMode = 'quarter' | 'birdseye';
+
 export interface TacticalSettings {
   difficulty: DifficultyMode;
   showCommandAura: boolean;
@@ -334,6 +337,8 @@ export interface TacticalSettings {
   skipCutscene: boolean;
   soundEnabled: boolean;
   bgmVolume: number;
+  graphicsQuality: GraphicsQuality;
+  cameraPitch: CameraPitchMode;
 }
 
 export interface GameState {

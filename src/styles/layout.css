@@ -2192,4 +2192,228 @@
   }
 }
 
+/* ============================================================================
+ * 시네마틱 초기 에셋 프리로더 (LoadingScreen)
+ * ============================================================================ */
+.loading-screen {
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 35%, #1d3048 0%, #09101a 72%);
+}
+
+.loading-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px 20px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.loading-crest {
+  margin-bottom: 4px;
+  animation: pulseCrest 2.2s ease-in-out infinite;
+}
+
+@keyframes pulseCrest {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 8px rgba(232, 196, 104, 0.35));
+  }
+  50% {
+    transform: scale(1.06);
+    filter: drop-shadow(0 0 18px rgba(232, 196, 104, 0.72));
+  }
+}
+
+.loading-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 900;
+  color: #f8f0db;
+  letter-spacing: 0.04em;
+}
+
+.loading-sub {
+  font-family: var(--font-serif);
+  font-size: 0.88rem;
+  color: var(--brass-bright);
+  margin-bottom: 8px;
+}
+
+.loading-bar-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.loading-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #0c1420;
+  border: 1px solid var(--brass-dark);
+  overflow: hidden;
+}
+
+.loading-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3c75c4 0%, #7ec2ff 55%, #f0cf78 100%);
+  transition: width 0.16s ease-out;
+}
+
+.loading-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+}
+
+.loading-meta strong {
+  color: var(--brass-bright);
+}
+
+.loading-tip {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 5px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  text-align: left;
+  width: 100%;
+}
+
+.loading-tip b {
+  color: var(--brass-bright);
+}
+
+/* ============================================================================
+ * 양피지 고지도 위 3국·수도 한글 지명 오버레이
+ * ============================================================================ */
+.world-map-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.map-nation-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(11, 17, 26, 0.72);
+  border: 1px solid rgba(232, 196, 104, 0.38);
+  backdrop-filter: blur(2px);
+  white-space: nowrap;
+}
+
+.map-nation-label strong {
+  font-family: var(--font-serif);
+  font-size: clamp(0.68rem, 1.9vw, 0.92rem);
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.map-nation-label span {
+  font-size: clamp(0.5rem, 1.2vw, 0.62rem);
+  color: #d8e1ed;
+}
+
+.map-nation-label.raul strong {
+  color: #ffb8bd;
+}
+
+.map-nation-label.quauda strong {
+  color: #fff2cc;
+}
+
+.map-nation-label.cornell strong {
+  color: #aef2d8;
+}
+
+.map-capital-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(12, 20, 34, 0.84);
+  border: 1px solid var(--brass-mid);
+  font-family: var(--font-serif);
+  font-size: clamp(0.54rem, 1.35vw, 0.68rem);
+  font-weight: 700;
+  color: #ffe99e;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+/* ============================================================================
+ * 전장 3단 조감 카메라 프리셋 & 각도 전환 바
+ * ============================================================================ */
+.map-camera-presets {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 6px;
+  background: rgba(12, 19, 30, 0.86);
+  border: 1px solid var(--steel-line);
+  z-index: 6;
+}
+
+.cam-preset-btn {
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(24, 36, 54, 0.9);
+  border: 1px solid var(--steel-line);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.cam-preset-btn.active {
+  background: linear-gradient(180deg, #355f96 0%, #1d385c 100%);
+  border-color: var(--brass-mid);
+  color: #fff8e3;
+}
+
+@media (max-width: 520px) {
+  .map-camera-presets {
+    left: 6px;
+    bottom: 6px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .cam-preset-btn {
+    padding: 2px 6px;
+    font-size: 0.65rem;
+    min-height: 26px;
+  }
+}
+
+
 

@@ -1,25 +1,22 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// GitHub Pages 서브 경로 및 모바일 Safari 최적화:
-// - 32KB 이하 20인 OVA 초상화(.jpg)는 번들에 인라인하여 초고속 표시 및 403/404 차단
-// - 70~115KB 16:9 회화풍 배경은 해시된 정적 .jpg로 분리 캐싱
-// - 벤더·스테이지 데이터·엔진 청크 분리로 초기 로딩 성능 개선 및 500KB 경고 해소
+// GitHub Pages(1GB 한도) 및 모바일 Safari 고화질 WebP 최적화:
+// - 4KB 초과 고화질 WebP 스프라이트·지형 타일·512px 초상화·OVA 배경은
+//   해시된 정적 .webp 파일로 분리 출력하여 HTTP/2 병렬 로딩 + 영구 브라우저 캐싱 활용
+// - 전용 LoadingScreen 프리로더가 초기 실행 시 핵심 에셋을 일괄 디코딩
 export default defineConfig({
   base: './',
   plugins: [react()],
   build: {
     target: 'es2020',
-    assetsInlineLimit: 32768,
-    chunkSizeWarningLimit: 700,
+    assetsInlineLimit: 4096,
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/react')) return 'react-vendor';
           if (id.includes('/src/data/stages/')) return 'stages-data';
-          if (id.includes('/src/data/portraitAssets') || id.includes('/src/assets/portraits/')) {
-            return 'portraits-bundle';
-          }
           if (id.includes('/src/engine/') || id.includes('/src/renderer/')) {
             return 'tactical-engine';
           }

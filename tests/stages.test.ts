@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../src/data/characters';
-import { PORTRAIT_URLS, SCENE_URLS, TITLE_BG_URL } from '../src/data/portraitAssets';
+import { PORTRAIT_URLS, SCENE_URLS, TITLE_BG_URL, WORLD_MAP_URL } from '../src/data/portraitAssets';
 import { CAMPAIGN_STAGES } from '../src/data/stages';
 import { getActionRangeTiles, previewCombat } from '../src/engine/combat';
 import { TERRAIN_SPECS } from '../src/engine/constants';
@@ -14,6 +14,18 @@ import {
   stepEnemyAi,
 } from '../src/engine/gameReducer';
 import { computeReachableTiles } from '../src/engine/pathfinding';
+import {
+  BATTLE_UNIT_SPRITE_URLS,
+  getAssetManifestStats,
+  LANDMARK_URLS,
+  MAP_UNIT_SPRITE_URLS,
+  TERRAIN_TILE_URLS,
+} from '../src/renderer/assetRegistry';
+import {
+  centerCameraOnTile,
+  getTileDimensions,
+  screenToGrid,
+} from '../src/renderer/isometricMap';
 
 describe('5스테이지 캠페인 데이터 무결성, 스토리·에셋 검증 및 다중 턴 전투 시뮬레이션', () => {
   it('총 5개 스테이지가 존재하고 맵 크기·전략 핀·기본 배경·S등급 턴이 모두 유효하다', () => {
@@ -271,5 +283,39 @@ describe('5스테이지 캠페인 데이터 무결성, 스토리·에셋 검증 
     // 원작 고증 리시너(남성 3고아 용기병 대장) 및 에디우스(쿼다 재상) 프로필 확인
     expect(CHARACTERS.risina.bio).toContain('용기병');
     expect(CHARACTERS.edius.title).toContain('재상');
+    expect(WORLD_MAP_URL).toBeTruthy();
+    expect(WORLD_MAP_URL.includes('.svg')).toBe(false);
+  });
+
+  it('v5 리마스터 3D 병사(전장15+컷씬15), 지형 텍스처(11), 3D 랜드마크(5) 에셋 매니페스트가 완벽히 완비되어 있다', () => {
+    const stats = getAssetManifestStats();
+    expect(stats.mapUnitSprites).toBe(15);
+    expect(stats.battleUnitSprites).toBe(15);
+    expect(stats.terrainTiles).toBe(11);
+    expect(stats.landmarks).toBe(5);
+    expect(stats.portraits).toBe(20);
+    expect(stats.scenes).toBe(6);
+
+    for (const url of [
+      ...Object.values(MAP_UNIT_SPRITE_URLS),
+      ...Object.values(BATTLE_UNIT_SPRITE_URLS),
+      ...Object.values(TERRAIN_TILE_URLS),
+      ...Object.values(LANDMARK_URLS),
+    ]) {
+      expect(url).toBeTruthy();
+      expect(url.includes('.svg')).toBe(false);
+    }
+  });
+
+  it('쿼터뷰(quarter) 및 고각 조감(birdseye) 두 카메라 투영 모드에서 화면→타일 역변환이 정확히 일치한다', () => {
+    const qDim = getTileDimensions('quarter');
+    const bDim = getTileDimensions('birdseye');
+    expect(bDim.tileH).toBeGreaterThan(qDim.tileH);
+
+    for (const pitch of ['quarter', 'birdseye'] as const) {
+      const cam = centerCameraOnTile(5, 4, 1.25, pitch);
+      const picked = screenToGrid(640, 400, 1280, 800, cam);
+      expect(picked).toEqual({ x: 5, y: 4 });
+    }
   });
 });

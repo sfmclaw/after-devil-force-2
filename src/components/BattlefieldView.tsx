@@ -73,6 +73,8 @@ interface BattlefieldViewProps {
   onToggleAura: () => void;
   onToggleThreat: () => void;
   onToggleSkipCutscene: () => void;
+  onToggleGraphicsQuality: () => void;
+  onToggleCameraPitch: () => void;
   onOpenCampaignMap: () => void;
   onBackToTitle: () => void;
   cameraFocusTarget: GridCoord | null;
@@ -114,6 +116,8 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
   onToggleAura,
   onToggleThreat,
   onToggleSkipCutscene,
+  onToggleGraphicsQuality,
+  onToggleCameraPitch,
   onOpenCampaignMap,
   onBackToTitle,
   cameraFocusTarget,
@@ -126,6 +130,9 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
   const [selectedTile, setSelectedTile] = useState<GridCoord | null>(null);
   const [saveToast, setSaveToast] = useState<string | null>(null);
 
+  const cameraPitch = state.settings.cameraPitch ?? 'quarter';
+  const graphicsQuality = state.settings.graphicsQuality ?? 'hd';
+
   const selectedUnit = useMemo(
     () =>
       state.units.find((u) => u.id === state.selectedUnitId && u.troops > 0) ??
@@ -133,16 +140,67 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     [state.units, state.selectedUnitId]
   );
 
-  // 초기 카메라 및 부드러운 보간 목표
+  // 초기 카메라 및 부드러운 보간 목표 (zoom + offset 보간 지원)
   const cameraRef = useRef<CameraState>(
     centerCameraOnTile(
       selectedUnit?.x ?? Math.floor(state.width / 2),
       selectedUnit?.y ?? Math.floor(state.height / 2),
-      0.95
+      0.95,
+      cameraPitch
     )
   );
-  const cameraGoalRef = useRef<{ offsetX: number; offsetY: number } | null>(null);
+  const cameraGoalRef = useRef<{
+    offsetX: number;
+    offsetY: number;
+    zoom?: number;
+  } | null>(null);
   const [, forceCameraTick] = useState(0);
+
+  // 현재 맵 크기와 뷰포트 크기에 맞춰 전장 전체 디오라마가 100% 프레임 안에 들어오는 광역 배율 계산
+  const computeOverviewZoom = useCallback(
+    (pitch: 'quarter' | 'birdseye') => {
+      const tileW = 108;
+      const tileH = pitch === 'birdseye' ? 68 : 54;
+      const span = state.width + state.height;
+      const mapSpanW = span * (tileW / 2) + 84;
+      const mapSpanH = span * (tileH / 2) + 170;
+      const viewW = canvasRef.current?.clientWidth || window.innerWidth;
+      const viewH = canvasRef.current?.clientHeight || window.innerHeight * 0.72;
+      const fitZoom = Math.min(
+        (viewW - 32) / mapSpanW,
+        (viewH - 48) / mapSpanH
+      );
+      return Math.max(0.42, Math.min(0.72, Number(fitZoom.toFixed(3))));
+    },
+    [state.width, state.height]
+  );
+
+  // 조감 각도(쿼터뷰 ↔ 고각 조감) 변경 시 광역 뷰는 전장 정중앙을, 그 외는 선택 부대를 자연스럽게 유지
+  useEffect(() => {
+    const curZoom = cameraGoalRef.current?.zoom ?? cameraRef.current.zoom;
+    const isOverview = curZoom <= 0.74;
+    const nextZoom = isOverview ? computeOverviewZoom(cameraPitch) : curZoom;
+    cameraRef.current = { ...cameraRef.current, pitch: cameraPitch };
+    const anchor = isOverview
+      ? { x: (state.width - 1) / 2, y: (state.height - 1) / 2 }
+      : selectedUnit ?? {
+          x: (state.width - 1) / 2,
+          y: (state.height - 1) / 2,
+        };
+    const nextCam = centerCameraOnTile(
+      anchor.x,
+      anchor.y,
+      nextZoom,
+      cameraPitch
+    );
+    cameraGoalRef.current = {
+      offsetX: nextCam.offsetX,
+      offsetY: nextCam.offsetY,
+      zoom: nextZoom,
+    };
+    forceCameraTick((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraPitch]);
 
   // 미니맵/편제표/적 AI 추적 시 부드러운 카메라 보간 목표 설정
   useEffect(() => {
@@ -150,21 +208,27 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
       const targetCam = centerCameraOnTile(
         cameraFocusTarget.x,
         cameraFocusTarget.y,
-        cameraRef.current.zoom
+        cameraRef.current.zoom,
+        cameraPitch
       );
       cameraGoalRef.current = {
         offsetX: targetCam.offsetX,
         offsetY: targetCam.offsetY,
       };
     }
-  }, [cameraFocusTarget]);
+  }, [cameraFocusTarget, cameraPitch]);
 
   // 스테이지 변경 시 첫 아군 중심으로 즉시 배치
   useEffect(() => {
     const first = state.units.find((u) => u.troops > 0 && u.faction === 'quauda');
     if (first) {
-      const initialZoom = window.innerWidth < 500 ? 0.88 : 1.04;
-      cameraRef.current = centerCameraOnTile(first.x, first.y, initialZoom);
+      const initialZoom = window.innerWidth < 500 ? 0.86 : 1.02;
+      cameraRef.current = centerCameraOnTile(
+        first.x,
+        first.y,
+        initialZoom,
+        cameraPitch
+      );
       cameraGoalRef.current = null;
       setSelectedTile(null);
       setShowMenu(false);
@@ -284,35 +348,40 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     state.settings.difficulty,
   ]);
 
-  // 60fps Canvas 렌더 루프 + 부드러운 카메라 보간
+  // 60fps Canvas 렌더 루프 + 부드러운 카메라 위치/줌 보간
   useEffect(() => {
     let rafId = 0;
 
     const render = (timeMs: number) => {
-      // 카메라 자동 추적 보간
+      // 카메라 자동 추적 및 프리셋 줌 보간
       if (cameraGoalRef.current) {
         const cur = cameraRef.current;
         const dx = cameraGoalRef.current.offsetX - cur.offsetX;
         const dy = cameraGoalRef.current.offsetY - cur.offsetY;
-        if (Math.hypot(dx, dy) < 1.2) {
+        const targetZoom = cameraGoalRef.current.zoom ?? cur.zoom;
+        const dz = targetZoom - cur.zoom;
+        if (Math.hypot(dx, dy) < 1.2 && Math.abs(dz) < 0.008) {
           cameraRef.current = {
             ...cur,
             offsetX: cameraGoalRef.current.offsetX,
             offsetY: cameraGoalRef.current.offsetY,
+            zoom: targetZoom,
           };
           cameraGoalRef.current = null;
         } else {
           cameraRef.current = {
             ...cur,
-            offsetX: cur.offsetX + dx * 0.18,
-            offsetY: cur.offsetY + dy * 0.18,
+            offsetX: cur.offsetX + dx * 0.2,
+            offsetY: cur.offsetY + dy * 0.2,
+            zoom: cur.zoom + dz * 0.2,
           };
         }
       }
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const maxDpr = graphicsQuality === 'hd' ? 3 : 1.5;
+        const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
         const rect = canvas.getBoundingClientRect();
         const targetW = Math.max(300, Math.round(rect.width * dpr));
         const targetH = Math.max(200, Math.round(rect.height * dpr));
@@ -328,7 +397,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
             ctx,
             canvasWidth: rect.width,
             canvasHeight: rect.height,
-            camera: cameraRef.current,
+            camera: { ...cameraRef.current, pitch: cameraPitch },
             grid: state.grid,
             units: state.units,
             weather: state.weather,
@@ -376,6 +445,8 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     fieldPopups,
     stage.victory.targetCastle,
     stage.defeat.protectCastle,
+    graphicsQuality,
+    cameraPitch,
   ]);
 
   // === 멀티터치 팬 / 핀치 줌 / 탭 제스처 처리 ===
@@ -539,9 +610,9 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       if (gestureRef.current.pinchStartDist > 10) {
         const nextZoom = Math.max(
-          0.6,
+          0.42,
           Math.min(
-            2.1,
+            2.4,
             gestureRef.current.pinchStartZoom *
               (dist / gestureRef.current.pinchStartDist)
           )
@@ -560,7 +631,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
         e.clientY - rect.top,
         rect.width,
         rect.height,
-        cameraRef.current
+        { ...cameraRef.current, pitch: cameraPitch }
       );
       handleTileTap(coord);
     }
@@ -571,15 +642,49 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     cameraGoalRef.current = null;
     cameraRef.current = {
       ...cameraRef.current,
-      zoom: Math.max(0.6, Math.min(2.1, cameraRef.current.zoom + delta)),
+      zoom: Math.max(0.42, Math.min(2.4, cameraRef.current.zoom + delta)),
     };
+    forceCameraTick((n) => n + 1);
   };
 
   const adjustZoom = (delta: number) => {
     cameraGoalRef.current = null;
     cameraRef.current = {
       ...cameraRef.current,
-      zoom: Math.max(0.6, Math.min(2.1, cameraRef.current.zoom + delta)),
+      zoom: Math.max(0.42, Math.min(2.4, cameraRef.current.zoom + delta)),
+    };
+    forceCameraTick((n) => n + 1);
+  };
+
+  const applyCameraPreset = (preset: 'overview' | 'standard' | 'closeup') => {
+    const isNarrow = window.innerWidth < 520;
+    const zoom =
+      preset === 'overview'
+        ? computeOverviewZoom(cameraPitch)
+        : preset === 'closeup'
+          ? isNarrow
+            ? 1.48
+            : 1.65
+          : isNarrow
+            ? 0.88
+            : 1.04;
+    const targetTile =
+      preset === 'overview'
+        ? { x: (state.width - 1) / 2, y: (state.height - 1) / 2 }
+        : selectedUnit ?? {
+            x: (state.width - 1) / 2,
+            y: (state.height - 1) / 2,
+          };
+    const nextCam = centerCameraOnTile(
+      targetTile.x,
+      targetTile.y,
+      zoom,
+      cameraPitch
+    );
+    cameraGoalRef.current = {
+      offsetX: nextCam.offsetX,
+      offsetY: nextCam.offsetY,
+      zoom,
     };
     forceCameraTick((n) => n + 1);
   };
@@ -596,7 +701,8 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     const targetCam = centerCameraOnTile(
       next.x,
       next.y,
-      cameraRef.current.zoom
+      cameraRef.current.zoom,
+      cameraPitch
     );
     cameraGoalRef.current = {
       offsetX: targetCam.offsetX,
@@ -714,6 +820,14 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
         {/* 컴팩트 드롭다운 메뉴 */}
         {showMenu && (
           <div className="topbar-dropdown adf-panel" role="menu">
+            <button
+              id="btn-graphics-quality"
+              className={`dropdown-item ${graphicsQuality === 'hd' ? 'active' : ''}`}
+              onClick={onToggleGraphicsQuality}
+            >
+              <span>그래픽 화질 모드</span>
+              <b>{graphicsQuality === 'hd' ? '고화질 HD' : '표준 절전'}</b>
+            </button>
             <button
               id="btn-aura-toggle"
               className={`dropdown-item ${state.settings.showCommandAura ? 'active' : ''}`}
@@ -863,6 +977,52 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
               로그
             </button>
           </div>
+
+          {/* 좌하단 3단 조감 카메라 프리셋 & 시야각 전환 바 */}
+          {!pendingMoveNode && !pendingCombatPreview && !inspectedTileInfo && (() => {
+            const effectiveZoom =
+              cameraGoalRef.current?.zoom ?? cameraRef.current.zoom;
+            return (
+              <div
+                className="map-camera-presets"
+                role="group"
+                aria-label="전장 조감 시점"
+              >
+                <button
+                  id="btn-cam-overview"
+                  className={`cam-preset-btn ${effectiveZoom <= 0.74 ? 'active' : ''}`}
+                  onClick={() => applyCameraPreset('overview')}
+                  title="전장 전체를 내려다보는 광역 조감"
+                >
+                  광역
+                </button>
+                <button
+                  id="btn-cam-standard"
+                  className={`cam-preset-btn ${effectiveZoom > 0.74 && effectiveZoom < 1.35 ? 'active' : ''}`}
+                  onClick={() => applyCameraPreset('standard')}
+                  title="원작 표준 전술 시점"
+                >
+                  표준
+                </button>
+                <button
+                  id="btn-cam-closeup"
+                  className={`cam-preset-btn ${effectiveZoom >= 1.35 ? 'active' : ''}`}
+                  onClick={() => applyCameraPreset('closeup')}
+                  title="3D 병사 대대 근접 확대"
+                >
+                  근접
+                </button>
+                <button
+                  id="btn-cam-pitch"
+                  className={`cam-preset-btn ${cameraPitch === 'birdseye' ? 'active' : ''}`}
+                  onClick={onToggleCameraPitch}
+                  title="쿼터뷰 ↔ 고각 조감 각도 전환"
+                >
+                  {cameraPitch === 'birdseye' ? '고각조감' : '쿼터뷰'}
+                </button>
+              </div>
+            );
+          })()}
 
           {/* 직전 이동 취소(Undo) 플로팅 버튼 */}
           {canUndoMove && (

@@ -99,6 +99,24 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
               alt="아대륙 훠리스 전략 지도"
               className="world-map-img"
             />
+            {/* 양피지 고지도 위 선명한 3국·수도 한글 지명 레이어 */}
+            <div className="world-map-labels" aria-hidden="true">
+              <div className="map-nation-label raul" style={{ left: '21%', top: '23%' }}>
+                <strong>라울 연합왕국</strong>
+                <span>서방 종주 대국</span>
+              </div>
+              <div className="map-nation-label quauda" style={{ left: '50%', top: '18%' }}>
+                <strong>쿼다 왕국</strong>
+                <span>북방 산악 요새</span>
+              </div>
+              <div className="map-capital-badge" style={{ left: '50%', top: '34%' }}>
+                ★ 수도 콰이러스
+              </div>
+              <div className="map-nation-label cornell" style={{ left: '79%', top: '24%' }}>
+                <strong>코넬 제국</strong>
+                <span>동방 2000년 대국</span>
+              </div>
+            </div>
             {/* 진군 경로 점선 오버레이 */}
             <svg
               className="world-map-routes"

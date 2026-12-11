@@ -46,6 +46,8 @@ export const DEFAULT_SETTINGS: TacticalSettings = {
   skipCutscene: false,
   soundEnabled: true,
   bgmVolume: 0.45,
+  graphicsQuality: 'hd',
+  cameraPitch: 'quarter',
 };
 
 export function createInitialTitleState(): GameState {

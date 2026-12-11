@@ -1,33 +1,34 @@
-import arkasUrl from '../assets/portraits/arkas.jpg';
-import baldusUrl from '../assets/portraits/baldus.jpg';
-import byleUrl from '../assets/portraits/byle.jpg';
-import cassisUrl from '../assets/portraits/cassis.jpg';
-import conratUrl from '../assets/portraits/conrat.jpg';
-import ediusUrl from '../assets/portraits/edius.jpg';
-import eskUrl from '../assets/portraits/esk.jpg';
-import gerdaUrl from '../assets/portraits/gerda.jpg';
-import kariutUrl from '../assets/portraits/kariut.jpg';
-import krebsUrl from '../assets/portraits/krebs.jpg';
-import lirinaUrl from '../assets/portraits/lirina.jpg';
-import neyufUrl from '../assets/portraits/neyuf.jpg';
-import officerCornellUrl from '../assets/portraits/officer_cornell.jpg';
-import officerQuaudaUrl from '../assets/portraits/officer_quauda.jpg';
-import officerRaulUrl from '../assets/portraits/officer_raul.jpg';
-import partiaUrl from '../assets/portraits/partia.jpg';
-import radusUrl from '../assets/portraits/radus.jpg';
-import risinaUrl from '../assets/portraits/risina.jpg';
-import ryudasUrl from '../assets/portraits/ryudas.jpg';
-import sibleUrl from '../assets/portraits/sible.jpg';
+// 20인 전 캐릭터 1998년 OVA 셀 셰이딩 512px HD 초상화 (.webp)
+import cassisPortrait from '../assets/portraits/cassis.webp';
+import eskPortrait from '../assets/portraits/esk.webp';
+import ediusPortrait from '../assets/portraits/edius.webp';
+import partiaPortrait from '../assets/portraits/partia.webp';
+import ryudasPortrait from '../assets/portraits/ryudas.webp';
+import kariutPortrait from '../assets/portraits/kariut.webp';
+import risinaPortrait from '../assets/portraits/risina.webp';
+import radusPortrait from '../assets/portraits/radus.webp';
+import krebsPortrait from '../assets/portraits/krebs.webp';
+import gerdaPortrait from '../assets/portraits/gerda.webp';
+import lirinaPortrait from '../assets/portraits/lirina.webp';
+import officerQuaudaPortrait from '../assets/portraits/officer_quauda.webp';
+import siblePortrait from '../assets/portraits/sible.webp';
+import conratPortrait from '../assets/portraits/conrat.webp';
+import neyufPortrait from '../assets/portraits/neyuf.webp';
+import bylePortrait from '../assets/portraits/byle.webp';
+import officerRaulPortrait from '../assets/portraits/officer_raul.webp';
+import baldusPortrait from '../assets/portraits/baldus.webp';
+import arkasPortrait from '../assets/portraits/arkas.webp';
+import officerCornellPortrait from '../assets/portraits/officer_cornell.webp';
 
-import sceneBeltzUrl from '../assets/scenes/beltz.jpg';
-import sceneBridgeUrl from '../assets/scenes/bridge.jpg';
-import scenePalaceUrl from '../assets/scenes/palace.jpg';
-import scenePlainsUrl from '../assets/scenes/plains.jpg';
-import sceneRuinsUrl from '../assets/scenes/ruins.jpg';
-import sceneSnowfieldUrl from '../assets/scenes/snowfield.jpg';
-
-import titleBgUrl from '../assets/title-bg.jpg';
-import worldMapUrl from '../assets/world-map.svg';
+// 1998년 OVA 수채화·유화풍 고화질 타이틀 · 양피지 고지도 · 6종 이벤트/컷씬 배경 (.webp)
+import titleBgUrl from '../assets/title-bg.webp';
+import worldMapUrl from '../assets/world-map.webp';
+import scenePalace from '../assets/scenes/palace.webp';
+import sceneBeltz from '../assets/scenes/beltz.webp';
+import sceneSnowfield from '../assets/scenes/snowfield.webp';
+import sceneBridge from '../assets/scenes/bridge.webp';
+import sceneRuins from '../assets/scenes/ruins.webp';
+import scenePlains from '../assets/scenes/plains.webp';
 
 export type EventSceneId =
   | 'palace'
@@ -38,35 +39,35 @@ export type EventSceneId =
   | 'plains';
 
 export const PORTRAIT_URLS: Record<string, string> = {
-  cassis: cassisUrl,
-  esk: eskUrl,
-  ryudas: ryudasUrl,
-  kariut: kariutUrl,
-  risina: risinaUrl,
-  radus: radusUrl,
-  krebs: krebsUrl,
-  gerda: gerdaUrl,
-  edius: ediusUrl,
-  partia: partiaUrl,
-  lirina: lirinaUrl,
-  sible: sibleUrl,
-  conrat: conratUrl,
-  neyuf: neyufUrl,
-  byle: byleUrl,
-  baldus: baldusUrl,
-  arkas: arkasUrl,
-  officer_quauda: officerQuaudaUrl,
-  officer_raul: officerRaulUrl,
-  officer_cornell: officerCornellUrl,
+  cassis: cassisPortrait,
+  esk: eskPortrait,
+  edius: ediusPortrait,
+  partia: partiaPortrait,
+  ryudas: ryudasPortrait,
+  kariut: kariutPortrait,
+  risina: risinaPortrait,
+  radus: radusPortrait,
+  krebs: krebsPortrait,
+  gerda: gerdaPortrait,
+  lirina: lirinaPortrait,
+  officer_quauda: officerQuaudaPortrait,
+  sible: siblePortrait,
+  conrat: conratPortrait,
+  neyuf: neyufPortrait,
+  byle: bylePortrait,
+  officer_raul: officerRaulPortrait,
+  baldus: baldusPortrait,
+  arkas: arkasPortrait,
+  officer_cornell: officerCornellPortrait,
 };
 
 export const SCENE_URLS: Record<EventSceneId, string> = {
-  palace: scenePalaceUrl,
-  beltz: sceneBeltzUrl,
-  snowfield: sceneSnowfieldUrl,
-  bridge: sceneBridgeUrl,
-  ruins: sceneRuinsUrl,
-  plains: scenePlainsUrl,
+  palace: scenePalace,
+  beltz: sceneBeltz,
+  snowfield: sceneSnowfield,
+  bridge: sceneBridge,
+  ruins: sceneRuins,
+  plains: scenePlains,
 };
 
 export const TITLE_BG_URL = titleBgUrl;

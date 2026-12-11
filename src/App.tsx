@@ -6,6 +6,7 @@ import { BriefingModal } from './components/BriefingModal';
 import { CampaignMapScreen } from './components/CampaignMapScreen';
 import { CodexModal } from './components/CodexModal';
 import { EventDialog } from './components/EventDialog';
+import { LoadingScreen } from './components/LoadingScreen';
 import { MinimapModal } from './components/MinimapModal';
 import { TacticsManualModal } from './components/TacticsManualModal';
 import { TitleScreen } from './components/TitleScreen';
@@ -18,6 +19,7 @@ import {
   changePlayerFormation,
   chargePlayerMagic,
   createInitialTitleState,
+  DEFAULT_SETTINGS,
   initStageState,
   loadSaveSlots,
   movePlayerUnit,
@@ -43,6 +45,11 @@ import type {
   SaveSlotData,
   StageGrade,
 } from './engine/types';
+import {
+  preloadCoreAssets,
+  prewarmSecondaryAssets,
+  type PreloadProgress,
+} from './renderer/assetRegistry';
 
 const GRADE_DESC: Record<StageGrade, string> = {
   S: '전설의 북방 지휘관 · 무손실 신속 승리',
@@ -52,6 +59,13 @@ const GRADE_DESC: Record<StageGrade, string> = {
 };
 
 export const App: React.FC = () => {
+  const [assetsReady, setAssetsReady] = useState(false);
+  const [preloadProgress, setPreloadProgress] = useState<PreloadProgress>({
+    loaded: 0,
+    total: 1,
+    percent: 0,
+    stageLabel: '고화질 전장 에셋 초기화 중...',
+  });
   const [state, setState] = useState<GameState>(() => createInitialTitleState());
   const [saveSlots, setSaveSlots] = useState<Record<string, SaveSlotData>>(() =>
     loadSaveSlots()
@@ -66,6 +80,21 @@ export const App: React.FC = () => {
   );
   const [moveAnim, setMoveAnim] = useState<MoveAnimationState | null>(null);
   const [fieldPopups, setFieldPopups] = useState<FieldPopup[]>([]);
+
+  // 부팅 시 3D 병사·지형 텍스처·랜드마크·핵심 OVA 배경 사전 디코딩
+  useEffect(() => {
+    let active = true;
+    void preloadCoreAssets((p) => {
+      if (active) setPreloadProgress(p);
+    }).then(() => {
+      if (!active) return;
+      setAssetsReady(true);
+      prewarmSecondaryAssets();
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const stage = getStageById(state.stageId);
 
@@ -256,6 +285,10 @@ export const App: React.FC = () => {
     setFieldPopups([]);
     setState({
       ...slot.state,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...slot.state.settings,
+      },
       screen: 'battle',
       phaseBanner: {
         label: 'QUAUDA PHASE',
@@ -522,6 +555,32 @@ export const App: React.FC = () => {
     }));
   }, []);
 
+  const handleToggleGraphicsQuality = useCallback(() => {
+    soundEngine.playSfx('click');
+    setState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        graphicsQuality:
+          (prev.settings.graphicsQuality ?? 'hd') === 'hd' ? 'standard' : 'hd',
+      },
+    }));
+  }, []);
+
+  const handleToggleCameraPitch = useCallback(() => {
+    soundEngine.playSfx('click');
+    setState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        cameraPitch:
+          (prev.settings.cameraPitch ?? 'quarter') === 'quarter'
+            ? 'birdseye'
+            : 'quarter',
+      },
+    }));
+  }, []);
+
   const handleFinishCutscene = useCallback(() => {
     setState((prev) => ({ ...prev, activeCutscene: null }));
   }, []);
@@ -538,6 +597,10 @@ export const App: React.FC = () => {
     if (avg >= 1.8) return 'B';
     return 'C';
   })();
+
+  if (!assetsReady) {
+    return <LoadingScreen progress={preloadProgress} />;
+  }
 
   return (
     <>
@@ -606,6 +669,8 @@ export const App: React.FC = () => {
           onToggleAura={handleToggleAura}
           onToggleThreat={handleToggleThreat}
           onToggleSkipCutscene={handleToggleSkipCutscene}
+          onToggleGraphicsQuality={handleToggleGraphicsQuality}
+          onToggleCameraPitch={handleToggleCameraPitch}
           onOpenCampaignMap={() => {
             setSaveSlots(loadSaveSlots());
             setState((prev) => ({
