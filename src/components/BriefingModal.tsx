@@ -1,5 +1,7 @@
 import React from 'react';
+import { getPortraitUrl } from '../data/characters';
 import type { DifficultyMode, StageDefinition } from '../engine/types';
+import { getStageSceneUrl } from '../renderer/assetRegistry';
 
 interface BriefingModalProps {
   stage: StageDefinition;
@@ -7,6 +9,13 @@ interface BriefingModalProps {
   onStartBattle: () => void;
   onBackToMap: () => void;
 }
+
+const WEATHER_LABEL: Record<string, string> = {
+  clear: '맑음',
+  rain: '폭우',
+  snow: '눈보라',
+  fog: '안개',
+};
 
 export const BriefingModal: React.FC<BriefingModalProps> = ({
   stage,
@@ -16,35 +25,35 @@ export const BriefingModal: React.FC<BriefingModalProps> = ({
 }) => {
   const playerCount = stage.initialUnits.filter((u) => u.faction === 'quauda').length;
   const enemyCount = stage.initialUnits.filter((u) => u.faction !== 'quauda').length;
+  const sceneUrl = getStageSceneUrl(stage.id);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="작전 브리핑">
-      <div className="sheet-modal adf-panel">
-        <div className="sheet-header">
-          <div>
-            <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
-              {stage.dateText} · {stage.locationText} ·{' '}
+      <div className="sheet-modal adf-panel briefing-modal">
+        {/* 1998 OVA 전장 풍경 히어로 배너 */}
+        <div
+          className="stage-hero-banner"
+          style={{
+            backgroundImage: `linear-gradient(180deg, rgba(10, 15, 24, 0.2) 0%, rgba(10, 15, 24, 0.88) 100%), url("${sceneUrl}")`,
+          }}
+        >
+          <div className="stage-hero-top">
+            <span className="stage-hero-badge">
+              {stage.dateText} · {WEATHER_LABEL[stage.weather] ?? stage.weather}
+            </span>
+            <span className="stage-hero-badge accent">
               {difficulty === 'classic' ? '원작 정통' : '전략가 표준'}
-            </div>
-            <h2 className="sheet-title">
+            </span>
+          </div>
+          <div className="stage-hero-bottom">
+            <div className="stage-hero-loc">{stage.locationText}</div>
+            <h2 className="sheet-title" style={{ margin: 0, fontSize: '1.16rem' }}>
               {stage.chapterLabel}: {stage.title}
             </h2>
           </div>
-          <span
-            style={{
-              fontSize: '0.72rem',
-              padding: '3px 8px',
-              borderRadius: 4,
-              background: 'var(--quauda-soft)',
-              border: '1px solid var(--quauda)',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {stage.subtitle}
-          </span>
         </div>
 
-        <p style={{ margin: 0, fontSize: '0.86rem', lineHeight: 1.62 }}>
+        <p style={{ margin: 0, fontSize: '0.85rem', lineHeight: 1.62 }}>
           {stage.briefingSummary}
         </p>
 
@@ -53,7 +62,7 @@ export const BriefingModal: React.FC<BriefingModalProps> = ({
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             gap: 8,
-            fontSize: '0.8rem',
+            fontSize: '0.79rem',
           }}
         >
           <div
@@ -84,21 +93,17 @@ export const BriefingModal: React.FC<BriefingModalProps> = ({
           </div>
         </div>
 
-        <div
-          style={{
-            background: 'var(--bg-panel-inset)',
-            border: '1px solid var(--brass-dark)',
-            borderRadius: 5,
-            padding: '10px 12px',
-            fontSize: '0.79rem',
-            lineHeight: 1.55,
-            whiteSpace: 'pre-line',
-          }}
-        >
-          <div style={{ color: 'var(--brass-bright)', fontWeight: 700, marginBottom: 4 }}>
-            ★ 에스크 참모의 작전 지침 (아군 {playerCount}대대 vs 적군 {enemyCount}대대 · S등급: {stage.parTurns}턴·무손실)
+        {/* 에스크 참모 초상화 동반 전술 지침 */}
+        <div className="briefing-esk-card">
+          <div className="briefing-esk-portrait">
+            <img src={getPortraitUrl('esk')} alt="에스크 건블레이드 참모" />
           </div>
-          {stage.tacticalHint}
+          <div className="briefing-esk-body">
+            <div style={{ color: 'var(--brass-bright)', fontWeight: 700, marginBottom: 4 }}>
+              ★ 에스크 참모의 작전 지침 (아군 {playerCount}대대 vs 적군 {enemyCount}대대 · S등급: {stage.parTurns}턴·무손실)
+            </div>
+            <div style={{ whiteSpace: 'pre-line' }}>{stage.tacticalHint}</div>
+          </div>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>

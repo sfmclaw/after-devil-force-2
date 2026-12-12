@@ -6,6 +6,7 @@ import {
   UNIT_CLASS_SPECS,
 } from '../engine/constants';
 import type { Faction, Formation, UnitClass } from '../engine/types';
+import { BATTLE_UNIT_SPRITE_URLS } from '../renderer/assetRegistry';
 
 interface CodexModalProps {
   onClose: () => void;
@@ -254,43 +255,73 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
 
         {/* 탭 2: 병과 · 진형 백과 */}
         {tab === 'tactics' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div className="codex-section-title">5대 병과 제원표 (쿼다 정예 AP 우위 반영)</div>
-            <table className="matrix-table" style={{ background: 'var(--bg-panel-inset)', borderRadius: 5 }}>
-              <thead>
-                <tr>
-                  <th>병과</th>
-                  <th>AP</th>
-                  <th>사격(쿼/타)</th>
-                  <th>일제(쿼/타)</th>
-                  <th>탄약</th>
-                  <th>특성</th>
-                </tr>
-              </thead>
-              <tbody>
-                {CLASS_ORDER.map((cls) => {
-                  const s = UNIT_CLASS_SPECS[cls];
-                  return (
-                    <tr key={cls} style={{ borderTop: '1px solid var(--steel-line)' }}>
-                      <td style={{ color: 'var(--brass-bright)' }}>{s.name}</td>
-                      <td>{s.baseAp}</td>
-                      <td>{cls === 'mage' ? '-' : `${s.fireApQuauda}/${s.fireApOther}`}</td>
-                      <td>{cls === 'mage' ? '-' : `${s.volleyApQuauda}/${s.volleyApOther}`}</td>
-                      <td>{s.baseAmmo}</td>
-                      <td style={{ textAlign: 'left', fontWeight: 400, fontSize: '0.7rem' }}>
-                        {cls === 'infantry' && '전천후 주력·사기 내성 우수'}
-                        {cls === 'heavy_infantry' && '백병 최강·저사기 버팀 우수'}
-                        {cls === 'cavalry' && '좌우 사격·마도병 암살·후방백병 면제'}
-                        {cls === 'dragoon' && '18AP·척탄 5회(반격불가)·3연속 돌격'}
-                        {cls === 'mage' && '1턴 충전·전방 6칸 마름모 초토화'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="codex-section-title">
+              5대 병과 × 3국 3D 프리렌더링 병사 미니어처 도감
+            </div>
+            <div className="codex-unit-gallery">
+              {CLASS_ORDER.map((cls) => {
+                const s = UNIT_CLASS_SPECS[cls];
+                return (
+                  <div key={cls} className="codex-unit-card">
+                    <div className="codex-unit-card-head">
+                      <strong>{s.name}</strong>
+                      <span className="tabular">
+                        AP {s.baseAp} · 탄약 {s.baseAmmo}
+                      </span>
+                    </div>
+                    <div className="codex-sprite-trio">
+                      {(['quauda', 'raul', 'cornell'] as const).map((fac) => (
+                        <div key={fac} className={`codex-sprite-cell faction-${fac}`}>
+                          <img
+                            src={BATTLE_UNIT_SPRITE_URLS[`${fac}_${cls}`]}
+                            alt={`${FACTION_META[fac].shortName} ${s.name}`}
+                          />
+                          <span>{FACTION_META[fac].shortName}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="codex-unit-card-desc">
+                      {cls === 'infantry' && '전천후 주력 · 사격 AP 쿼다 5 / 타국 6 · 사기 내성 우수'}
+                      {cls === 'heavy_infantry' && '백병 최강 · 저사기 버팀 우수 · 성채/철교 방어의 핵심'}
+                      {cls === 'cavalry' && '좌우 사격 · 마도병 암살 특화 · 보병 후방 백병 면제'}
+                      {cls === 'dragoon' && '18AP 고속 기동 · 척탄 5회(반격 불가) · 3연속 돌격'}
+                      {cls === 'mage' && '1턴 충전 · 전방 6칸 마름모 광역 포격 · 산개 진형으로 대응'}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
-            <div className="codex-section-title">5대 진형 정면/측면/후방 방어 배율</div>
+            <div className="codex-section-title">5대 진형 대형 도식 및 정면/측면/후방 배율</div>
+            <div className="codex-formation-strip">
+              {(
+                [
+                  { id: 'square', pts: [[14,12],[28,12],[42,12],[14,22],[28,22],[42,22],[14,32],[28,32],[42,32]] },
+                  { id: 'line', pts: [[6,16],[17,16],[28,16],[39,16],[50,16],[12,28],[23,28],[34,28],[45,28]] },
+                  { id: 'column', pts: [[21,9],[35,9],[21,18],[35,18],[21,27],[35,27],[21,36],[35,36]] },
+                  { id: 'skirmish', pts: [[8,12],[28,9],[48,14],[18,24],[39,23],[10,35],[29,34],[47,36]] },
+                  { id: 'wedge', pts: [[28,9],[21,18],[35,18],[14,27],[28,27],[42,27],[8,36],[21,36],[35,36],[48,36]] },
+                ] as const
+              ).map((fd) => {
+                const m = FORMATION_MODIFIERS[fd.id];
+                return (
+                  <div key={fd.id} className="codex-form-card">
+                    <svg viewBox="0 0 56 44" aria-hidden="true">
+                      <polygon points="28,2 32,6 24,6" fill="#ecd08c" />
+                      {fd.pts.map(([x, y], i) => (
+                        <circle key={i} cx={x} cy={y} r="2.6" fill="#5da6ff" stroke="#e9d295" strokeWidth="0.7" />
+                      ))}
+                    </svg>
+                    <strong>{m.shortName}</strong>
+                    <small className="tabular">
+                      백{m.attack.melee.toFixed(1)} 사{m.attack.fire.toFixed(1)}
+                    </small>
+                  </div>
+                );
+              })}
+            </div>
+
             <table className="matrix-table" style={{ background: 'var(--bg-panel-inset)', borderRadius: 5 }}>
               <thead>
                 <tr>

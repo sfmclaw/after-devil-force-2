@@ -257,6 +257,23 @@ export class BattleCutsceneRenderer {
       drawMagicBeamStrike(ctx, w, h, progress);
     }
 
+    // 7.5) 방어군 반격(Counter) 실제 사격/검격 이펙트
+    if (r.counterOccurred && progress >= 0.48 && progress <= 0.84) {
+      drawCounterEffects(
+        ctx,
+        w,
+        h,
+        progress,
+        r.actionType === 'melee',
+        this.rightSoldiers
+      );
+    }
+
+    // 7.6) 측면 기습 / 후방 강타 크리티컬 충격파 & 속도선
+    if (r.relativeFacing !== 'front' && progress >= 0.36 && progress <= 0.68) {
+      drawFlankImpactBurst(ctx, w, h, progress, r.relativeFacing === 'rear');
+    }
+
     // 8) 날씨 효과 (폭우·눈보라·안개)
     drawCutsceneWeather(ctx, w, h, r.weather, progress);
 
@@ -898,6 +915,115 @@ function drawMagicBeamStrike(
   ctx.beginPath();
   ctx.ellipse(w * 0.75, h * 0.72, orbR * 0.82, orbR * 0.28, 0, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawCounterEffects(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  progress: number,
+  isMelee: boolean,
+  defenders: SoldierActor[]
+): void {
+  const dt = (progress - 0.48) / 0.36;
+  ctx.save();
+  if (isMelee) {
+    // 백병 반격 검격 스파크 (좌측 공격군 전열 쪽으로 튕겨나가는 푸른/황금 섬광)
+    for (let i = 0; i < 5; i++) {
+      const cx = w * (0.44 + Math.sin(i * 1.9) * 0.08);
+      const cy = h * (0.56 + (i / 5) * 0.28);
+      const rad = 14 + Math.sin(dt * Math.PI * 2 + i) * 9;
+      ctx.strokeStyle = i % 2 === 0 ? '#9ed4ff' : '#ffffff';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, Math.PI * 0.62, Math.PI * 1.42);
+      ctx.stroke();
+    }
+  } else {
+    // 방어군 사격 반격: 우측→좌측 총구 섬광 + 역방향 탄환 궤적 + 반격 화약 연기
+    if (dt < 0.25) {
+      for (let i = 0; i < defenders.length; i += 2) {
+        const s = defenders[i];
+        const fx = s.baseX * w - 24;
+        const fy = s.baseY * h - 26;
+        const g = ctx.createRadialGradient(fx, fy, 1, fx, fy, 10);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.5, '#ffd478');
+        g.addColorStop(1, 'rgba(255, 118, 30, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (dt < 0.45) {
+      const bt = dt / 0.45;
+      ctx.strokeStyle = 'rgba(255, 224, 152, 0.8)';
+      ctx.lineWidth = 1.7;
+      for (let i = 0; i < 8; i++) {
+        const sy = h * (0.54 + (i % 6) * 0.055);
+        const sx = w * (0.72 - bt * 0.48);
+        ctx.beginPath();
+        ctx.moveTo(sx + 34, sy);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+      }
+    }
+    const alpha = Math.max(0, 0.36 * (1 - dt));
+    for (let i = 0; i < 6; i++) {
+      const cx = w * 0.66 - dt * 52 - (i % 3) * 16;
+      const cy = h * (0.55 + (i / 6) * 0.28) - dt * 22;
+      const rad = 16 + dt * 38;
+      const sg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
+      sg.addColorStop(0, `rgba(236, 240, 248, ${alpha})`);
+      sg.addColorStop(1, 'rgba(180, 188, 200, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawFlankImpactBurst(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  progress: number,
+  isRear: boolean
+): void {
+  const t = (progress - 0.36) / 0.32;
+  const alpha = Math.sin(t * Math.PI) * (isRear ? 0.85 : 0.62);
+  if (alpha <= 0.02) return;
+
+  const cx = w * 0.74;
+  const cy = h * 0.68;
+  ctx.save();
+  // 충격파 링
+  ctx.strokeStyle = isRear
+    ? `rgba(255, 96, 108, ${alpha})`
+    : `rgba(255, 214, 102, ${alpha})`;
+  ctx.lineWidth = isRear ? 3.5 : 2.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 34 + t * 92, 16 + t * 38, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 방사형 집중 속도선 (OVA 크리티컬 컷인 감성)
+  ctx.strokeStyle = isRear
+    ? `rgba(255, 226, 178, ${alpha * 0.75})`
+    : `rgba(255, 242, 188, ${alpha * 0.6})`;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.15;
+    const r0 = 36 + t * 28;
+    const r1 = 84 + t * 66;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.65);
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1 * 0.65);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 

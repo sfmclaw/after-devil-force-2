@@ -58,19 +58,21 @@ import tileBridge from '../assets/tiles/tile_bridge.webp';
 import tileCastle from '../assets/tiles/tile_castle.webp';
 import tileDepot from '../assets/tiles/tile_depot.webp';
 
-// === 5종 3D 프리렌더링 아이소메트릭 랜드마크 (224~256px WebP) ===
+// === 6종 3D 프리렌더링 아이소메트릭 랜드마크 (224~256px WebP) ===
 import landmarkCastle from '../assets/tiles/landmark_castle.webp';
 import landmarkForest from '../assets/tiles/landmark_forest.webp';
 import landmarkSnowForest from '../assets/tiles/landmark_snow_forest.webp';
 import landmarkDepot from '../assets/tiles/landmark_depot.webp';
 import landmarkRuinrock from '../assets/tiles/landmark_ruinrock.webp';
+import landmarkBridge from '../assets/tiles/landmark_bridge.webp';
 
 export type LandmarkKey =
   | 'castle'
   | 'forest'
   | 'snow_forest'
   | 'depot'
-  | 'ruinrock';
+  | 'ruinrock'
+  | 'bridge';
 
 export const MAP_UNIT_SPRITE_URLS: Record<`${Faction}_${UnitClass}`, string> = {
   quauda_infantry: mapQuaudaInf,
@@ -128,7 +130,24 @@ export const LANDMARK_URLS: Record<LandmarkKey, string> = {
   snow_forest: landmarkSnowForest,
   depot: landmarkDepot,
   ruinrock: landmarkRuinrock,
+  bridge: landmarkBridge,
 };
+
+export function getStageSceneUrl(stageId: number): string {
+  switch (stageId) {
+    case 1:
+      return SCENE_URLS.beltz;
+    case 2:
+      return SCENE_URLS.snowfield;
+    case 3:
+      return SCENE_URLS.bridge;
+    case 4:
+      return SCENE_URLS.ruins;
+    case 5:
+    default:
+      return SCENE_URLS.plains;
+  }
+}
 
 const imageCache = new Map<string, HTMLImageElement>();
 const inflight = new Map<string, Promise<HTMLImageElement | null>>();

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { WORLD_MAP_URL } from '../data/portraitAssets';
 import { CAMPAIGN_STAGES } from '../data/stages';
 import type { DifficultyMode, StageGrade } from '../engine/types';
+import { getStageSceneUrl } from '../renderer/assetRegistry';
 
 interface CampaignMapScreenProps {
   clearedStages: number[];
@@ -188,23 +189,31 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
 
         {/* 선택 스테이지 작전 정보 패널 */}
         <aside className="campaign-intel adf-panel" aria-label="선택 작전 정보">
-          <div className="intel-header">
-            <div>
-              <div className="intel-meta">
-                {selectedStage.dateText} · {selectedStage.locationText} · 기상{' '}
-                {WEATHER_LABEL[selectedStage.weather] ?? selectedStage.weather}
-              </div>
-              <h2 className="sheet-title" style={{ fontSize: '1.16rem', marginTop: 2 }}>
+          {/* 선택 스테이지 1998 OVA 전장 풍경 히어로 프리뷰 */}
+          <div
+            className="stage-hero-banner compact"
+            style={{
+              backgroundImage: `linear-gradient(180deg, rgba(10, 15, 24, 0.14) 0%, rgba(10, 15, 24, 0.88) 100%), url("${getStageSceneUrl(selectedStage.id)}")`,
+            }}
+          >
+            <div className="stage-hero-top">
+              <span className="stage-hero-badge">
+                {selectedStage.dateText} · 기상 {WEATHER_LABEL[selectedStage.weather] ?? selectedStage.weather}
+              </span>
+              {stageGrades[selectedStage.id] && (
+                <div
+                  className={`grade-stamp small grade-${stageGrades[selectedStage.id].toLowerCase()}`}
+                >
+                  {stageGrades[selectedStage.id]}
+                </div>
+              )}
+            </div>
+            <div className="stage-hero-bottom">
+              <div className="stage-hero-loc">{selectedStage.locationText}</div>
+              <h2 className="sheet-title" style={{ fontSize: '1.12rem', margin: 0 }}>
                 {selectedStage.chapterLabel} 〈{selectedStage.title}〉
               </h2>
             </div>
-            {stageGrades[selectedStage.id] && (
-              <div
-                className={`grade-stamp small grade-${stageGrades[selectedStage.id].toLowerCase()}`}
-              >
-                {stageGrades[selectedStage.id]}
-              </div>
-            )}
           </div>
 
           <div className="intel-subtitle">{selectedStage.subtitle}</div>

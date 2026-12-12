@@ -2415,5 +2415,487 @@
   }
 }
 
+/* ============================================================================
+ * v6 그래픽 보강 — 타이틀 앰비언트 입자 · 스테이지 OVA 히어로 · 3D 미니어처 쇼케이스 · 컷신 게이지 HUD
+ * ============================================================================ */
+.title-ambient-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.title-screen > header,
+.title-screen > section,
+.title-screen > footer {
+  position: relative;
+  z-index: 1;
+}
+
+.title-particle {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  animation-name: titleDrift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.title-particle.snow {
+  width: 4px;
+  height: 4px;
+  background: rgba(236, 245, 255, 0.58);
+  box-shadow: 0 0 6px rgba(210, 232, 255, 0.5);
+}
+
+.title-particle.gold {
+  width: 3px;
+  height: 3px;
+  background: rgba(255, 214, 114, 0.72);
+  box-shadow: 0 0 7px rgba(255, 184, 72, 0.65);
+}
+
+@keyframes titleDrift {
+  0% {
+    transform: translate3d(0, -10px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  88% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(28px, 104dvh, 0);
+    opacity: 0;
+  }
+}
+
+/* 스테이지 OVA 16:9 히어로 배너 (캠페인 지도 & 브리핑 모달 공통) */
+.stage-hero-banner {
+  position: relative;
+  width: 100%;
+  min-height: 126px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--brass-mid);
+  background-size: cover;
+  background-position: center;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 178, 0.28),
+    0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.stage-hero-banner.compact {
+  min-height: 112px;
+}
+
+.stage-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stage-hero-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(10, 16, 26, 0.78);
+  border: 1px solid rgba(212, 180, 110, 0.42);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #e6eef8;
+  backdrop-filter: blur(2px);
+}
+
+.stage-hero-badge.accent {
+  border-color: var(--quauda);
+  color: #a9d1ff;
+}
+
+.stage-hero-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stage-hero-loc {
+  font-size: 0.7rem;
+  color: var(--brass-bright);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+/* 브리핑 에스크 참모 초상화 카드 */
+.briefing-esk-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--brass-dark);
+  border-radius: 6px;
+  padding: 10px 11px;
+}
+
+.briefing-esk-portrait {
+  width: 56px;
+  height: 56px;
+  border-radius: 5px;
+  border: 1.5px solid var(--brass-mid);
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.briefing-esk-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.briefing-esk-body {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.77rem;
+  line-height: 1.54;
+}
+
+/* 전투 컷신 양측 지휘관 초상화 & 실시간 병력/사기 게이지 HUD */
+.cutscene-side-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cutscene-side-wrap.right {
+  justify-content: flex-end;
+}
+
+.cutscene-mini-face {
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+  border: 1.5px solid var(--brass-mid);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #0d1420;
+}
+
+.cutscene-mini-face.faction-quauda {
+  border-color: #6ab0ff;
+}
+
+.cutscene-mini-face.faction-raul {
+  border-color: #ff7a82;
+}
+
+.cutscene-mini-face.faction-cornell {
+  border-color: #63daa8;
+}
+
+.cutscene-mini-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cutscene-unit-name {
+  font-weight: 800;
+  font-size: 0.76rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cutscene-gauges {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0;
+}
+
+.cutscene-gauge-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(12, 18, 28, 0.9);
+  border: 1px solid rgba(110, 134, 166, 0.35);
+  overflow: hidden;
+  display: flex;
+}
+
+.cutscene-gauge-track.morale {
+  height: 4px;
+}
+
+.cutscene-gauge-track.right {
+  justify-content: flex-end;
+}
+
+.cutscene-gauge-fill {
+  height: 100%;
+  transition: width 0.08s linear;
+}
+
+.cutscene-stat-line {
+  font-size: 0.66rem;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.cutscene-vs-center {
+  text-align: center;
+  flex-shrink: 0;
+  padding: 0 4px;
+}
+
+.cutscene-action-title {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--brass-bright);
+  white-space: nowrap;
+}
+
+.cutscene-facing-sub {
+  font-size: 0.63rem;
+  color: #ff9c9c;
+  white-space: nowrap;
+}
+
+/* 부대 상세(UnitInfoSheet) 3D 병사 미니어처 + 진형 도식 쇼케이스 */
+.unit-showcase-strip {
+  display: grid;
+  grid-template-columns: 88px 82px 1fr;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.unit-sprite-pedestal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px 5px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 62%, rgba(74, 108, 152, 0.32), rgba(11, 17, 26, 0.95));
+  border: 1px solid var(--steel-line);
+}
+
+.unit-sprite-pedestal.faction-quauda {
+  border-color: rgba(76, 144, 232, 0.62);
+}
+
+.unit-sprite-pedestal.faction-raul {
+  border-color: rgba(214, 78, 86, 0.62);
+}
+
+.unit-sprite-pedestal.faction-cornell {
+  border-color: rgba(62, 168, 128, 0.62);
+}
+
+.unit-sprite-pedestal img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.65));
+}
+
+.unit-sprite-pedestal span,
+.unit-formation-diagram span {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+  margin-top: 2px;
+}
+
+.unit-formation-diagram {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 5px 5px;
+  border-radius: 6px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+}
+
+.unit-formation-diagram svg {
+  width: 64px;
+  height: 48px;
+}
+
+.unit-showcase-stats {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+  font-size: 0.74rem;
+}
+
+.unit-showcase-stats > div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.unit-showcase-stats small {
+  font-size: 0.64rem;
+  color: var(--text-muted);
+}
+
+/* 도감(CodexModal) 5대 병과 × 3국 3D 미니어처 갤러리 & 진형 도식 */
+.codex-unit-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.codex-unit-card {
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+  border-radius: 6px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.codex-unit-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+}
+
+.codex-unit-card-head strong {
+  color: var(--brass-bright);
+}
+
+.codex-unit-card-head span {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+}
+
+.codex-sprite-trio {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.codex-sprite-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 3px 4px;
+  border-radius: 5px;
+  background: radial-gradient(circle at 50% 60%, rgba(58, 80, 110, 0.28), rgba(10, 16, 24, 0.9));
+  border: 1px solid rgba(90, 114, 146, 0.38);
+}
+
+.codex-sprite-cell.faction-quauda {
+  border-color: rgba(76, 144, 232, 0.52);
+}
+
+.codex-sprite-cell.faction-raul {
+  border-color: rgba(214, 78, 86, 0.52);
+}
+
+.codex-sprite-cell.faction-cornell {
+  border-color: rgba(62, 168, 128, 0.52);
+}
+
+.codex-sprite-cell img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65));
+}
+
+.codex-sprite-cell span {
+  font-size: 0.62rem;
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.codex-unit-card-desc {
+  font-size: 0.69rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.codex-formation-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.codex-form-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 5px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+}
+
+.codex-form-card svg {
+  width: 48px;
+  height: 36px;
+}
+
+.codex-form-card strong {
+  font-size: 0.72rem;
+  color: var(--brass-bright);
+}
+
+.codex-form-card small {
+  font-size: 0.6rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 520px) {
+  .cutscene-mini-face {
+    width: 30px;
+    height: 30px;
+  }
+  .cutscene-unit-name {
+    font-size: 0.68rem;
+  }
+  .cutscene-stat-line {
+    font-size: 0.58rem;
+  }
+  .unit-showcase-strip {
+    grid-template-columns: 74px 70px 1fr;
+    gap: 6px;
+  }
+  .unit-sprite-pedestal img {
+    width: 52px;
+    height: 52px;
+  }
+  .codex-formation-strip {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .briefing-esk-portrait {
+    width: 46px;
+    height: 46px;
+  }
+}
+
 
 

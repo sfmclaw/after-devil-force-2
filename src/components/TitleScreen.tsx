@@ -51,9 +51,24 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     <main
       className="title-screen"
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(10, 16, 25, 0.72) 0%, rgba(10, 16, 25, 0.42) 45%, rgba(9, 14, 22, 0.94) 100%), url("${TITLE_BG_URL}")`,
+        backgroundImage: `linear-gradient(180deg, rgba(10, 16, 25, 0.68) 0%, rgba(10, 16, 25, 0.36) 45%, rgba(9, 14, 22, 0.92) 100%), url("${TITLE_BG_URL}")`,
       }}
     >
+      {/* 은은한 북방 설원 & 황금빛 앰비언트 입자 레이어 */}
+      <div className="title-ambient-layer" aria-hidden="true">
+        {Array.from({ length: 14 }).map((_, idx) => (
+          <span
+            key={idx}
+            className={`title-particle ${idx % 3 === 0 ? 'gold' : 'snow'}`}
+            style={{
+              left: `${(idx * 7.3 + 3) % 96}%`,
+              animationDelay: `${-(idx * 1.1)}s`,
+              animationDuration: `${7.5 + (idx % 5) * 2.1}s`,
+            }}
+          />
+        ))}
+      </div>
+
       <header className="title-header">
         <div className="title-eyebrow">AFTER DEVIL FORCE II · TACTICAL WAR SIMULATION</div>
         <h1 className="title-main">애프터 데빌포스 II</h1>

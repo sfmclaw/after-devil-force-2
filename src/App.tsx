@@ -877,6 +877,7 @@ export const App: React.FC = () => {
         <BattleCutsceneModal
           combat={state.activeCutscene}
           speed={state.settings.cutsceneSpeed}
+          graphicsQuality={state.settings.graphicsQuality}
           onToggleSpeed={handleToggleCutsceneSpeed}
           onFinish={handleFinishCutscene}
         />

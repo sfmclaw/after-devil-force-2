@@ -1,16 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getPortraitUrl } from '../data/characters';
 import {
+  FACTION_META,
   FORMATION_MODIFIERS,
   getMoraleColor,
   TERRAIN_SPECS,
 } from '../engine/constants';
-import type { CombatResult } from '../engine/types';
+import type { CombatResult, GraphicsQuality } from '../engine/types';
 import { BattleCutsceneRenderer } from '../renderer/battleCutscene';
 
 interface BattleCutsceneModalProps {
   combat: CombatResult;
   speed: 1 | 2;
+  graphicsQuality?: GraphicsQuality;
   onToggleSpeed: () => void;
   onFinish: () => void;
 }
@@ -32,6 +34,7 @@ const FACING_BADGES: Record<CombatResult['relativeFacing'], string> = {
 export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
   combat,
   speed,
+  graphicsQuality = 'hd',
   onToggleSpeed,
   onFinish,
 }) => {
@@ -51,7 +54,8 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const maxDpr = graphicsQuality === 'hd' ? 3 : 1.5;
+        const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
         const rect = canvas.getBoundingClientRect();
         const targetW = Math.max(320, Math.round(rect.width * dpr));
         const targetH = Math.max(180, Math.round(rect.height * dpr));
@@ -80,7 +84,7 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
       window.cancelAnimationFrame(rafId);
       if (finishTimer) window.clearTimeout(finishTimer);
     };
-  }, [combat, speed, onFinish]);
+  }, [combat, speed, graphicsQuality, onFinish]);
 
   const hitLerp = Math.max(0, Math.min(1, (progress - 0.42) / 0.36));
   const counterLerp = Math.max(0, Math.min(1, (progress - 0.6) / 0.3));
@@ -101,6 +105,15 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
     combat.defenderMoraleBefore -
       (combat.defenderMoraleBefore - combat.defenderMoraleAfter) * hitLerp
   );
+
+  const atkTroopPct =
+    combat.attackerTroopsBefore > 0
+      ? Math.max(0, Math.min(100, (atkTroopsNow / Math.max(1000, combat.attackerTroopsBefore)) * 100))
+      : 0;
+  const defTroopPct =
+    combat.defenderTroopsBefore > 0
+      ? Math.max(0, Math.min(100, (defTroopsNow / Math.max(1000, combat.defenderTroopsBefore)) * 100))
+      : 0;
 
   const factionTextColor = (faction: CombatResult['attackerFaction']) =>
     faction === 'quauda'
@@ -124,64 +137,103 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
     >
       <div className="cutscene-card adf-panel">
         <div className="cutscene-hud">
-          <div className="cutscene-side">
-            <div
-              style={{
-                fontWeight: 700,
-                fontSize: '0.8rem',
-                color: factionTextColor(combat.attackerFaction),
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {combat.attackerName}
+          {/* 공격군 (좌측) 초상화 + 실시간 병력·사기 게이지 */}
+          <div className="cutscene-side-wrap left">
+            <div className={`cutscene-mini-face faction-${combat.attackerFaction}`}>
+              <img
+                src={getPortraitUrl(combat.attackerPortraitId)}
+                alt={combat.attackerName}
+              />
             </div>
-            <div style={{ fontSize: '0.7rem', whiteSpace: 'nowrap' }} className="tabular">
-              <b>{atkTroopsNow}</b> · 사기{' '}
-              <b style={{ color: getMoraleColor(atkMoraleNow) }}>{atkMoraleNow}</b> ·{' '}
-              <span style={{ color: 'var(--brass-bright)' }}>
-                {FORMATION_MODIFIERS[combat.attackerFormation].shortName}
-              </span>
+            <div className="cutscene-side">
+              <div
+                className="cutscene-unit-name"
+                style={{ color: factionTextColor(combat.attackerFaction) }}
+              >
+                {combat.attackerName}
+              </div>
+              <div className="cutscene-gauges">
+                <div className="cutscene-gauge-track">
+                  <div
+                    className="cutscene-gauge-fill"
+                    style={{
+                      width: `${atkTroopPct}%`,
+                      background: FACTION_META[combat.attackerFaction].primaryColor,
+                    }}
+                  />
+                </div>
+                <div className="cutscene-gauge-track morale">
+                  <div
+                    className="cutscene-gauge-fill"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, atkMoraleNow))}%`,
+                      background: getMoraleColor(atkMoraleNow),
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="cutscene-stat-line tabular">
+                <b>{atkTroopsNow}</b> · 사기{' '}
+                <b style={{ color: getMoraleColor(atkMoraleNow) }}>{atkMoraleNow}</b> ·{' '}
+                <span style={{ color: 'var(--brass-bright)' }}>
+                  {FORMATION_MODIFIERS[combat.attackerFormation].shortName}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div style={{ textAlign: 'center', flexShrink: 0 }}>
-            <div
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 900,
-                color: 'var(--brass-bright)',
-                whiteSpace: 'nowrap',
-              }}
-            >
+          <div className="cutscene-vs-center">
+            <div className="cutscene-action-title">
               {combat.isOverwatch ? '⚡ 요격 사격' : ACTION_TITLES[combat.actionType]}
             </div>
-            <div style={{ fontSize: '0.65rem', color: '#ff9c9c', whiteSpace: 'nowrap' }}>
+            <div className="cutscene-facing-sub">
               {FACING_BADGES[combat.relativeFacing]} · {terrainName}
             </div>
           </div>
 
-          <div className="cutscene-side right">
-            <div
-              style={{
-                fontWeight: 700,
-                fontSize: '0.8rem',
-                color: factionTextColor(combat.defenderFaction),
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {combat.defenderName}
+          {/* 방어군 (우측) 실시간 병력·사기 게이지 + 초상화 */}
+          <div className="cutscene-side-wrap right">
+            <div className="cutscene-side right">
+              <div
+                className="cutscene-unit-name"
+                style={{ color: factionTextColor(combat.defenderFaction) }}
+              >
+                {combat.defenderName}
+              </div>
+              <div className="cutscene-gauges">
+                <div className="cutscene-gauge-track right">
+                  <div
+                    className="cutscene-gauge-fill"
+                    style={{
+                      width: `${defTroopPct}%`,
+                      background: FACTION_META[combat.defenderFaction].primaryColor,
+                    }}
+                  />
+                </div>
+                <div className="cutscene-gauge-track morale right">
+                  <div
+                    className="cutscene-gauge-fill"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, defMoraleNow))}%`,
+                      background: getMoraleColor(defMoraleNow),
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="cutscene-stat-line tabular">
+                <span style={{ color: 'var(--brass-bright)' }}>
+                  {FORMATION_MODIFIERS[combat.defenderFormation].shortName}
+                </span>{' '}
+                · 사기{' '}
+                <b style={{ color: getMoraleColor(defMoraleNow) }}>{defMoraleNow}</b> ·{' '}
+                <b>{defTroopsNow}</b>
+              </div>
             </div>
-            <div style={{ fontSize: '0.7rem', whiteSpace: 'nowrap' }} className="tabular">
-              <span style={{ color: 'var(--brass-bright)' }}>
-                {FORMATION_MODIFIERS[combat.defenderFormation].shortName}
-              </span>{' '}
-              · 사기{' '}
-              <b style={{ color: getMoraleColor(defMoraleNow) }}>{defMoraleNow}</b> ·{' '}
-              <b>{defTroopsNow}</b>
+            <div className={`cutscene-mini-face faction-${combat.defenderFaction}`}>
+              <img
+                src={getPortraitUrl(combat.defenderPortraitId)}
+                alt={combat.defenderName}
+              />
             </div>
           </div>
         </div>

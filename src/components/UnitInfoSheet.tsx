@@ -10,7 +10,8 @@ import {
   TERRAIN_SPECS,
   UNIT_CLASS_SPECS,
 } from '../engine/constants';
-import type { Battalion, StatMatrix2x3, TerrainType } from '../engine/types';
+import type { Battalion, Formation, StatMatrix2x3, TerrainType } from '../engine/types';
+import { BATTLE_UNIT_SPRITE_URLS } from '../renderer/assetRegistry';
 
 interface UnitInfoSheetProps {
   unit: Battalion;
@@ -18,6 +19,35 @@ interface UnitInfoSheetProps {
   grid: TerrainType[][];
   onClose: () => void;
 }
+
+const FORMATION_DOTS: Record<Formation, Array<[number, number]>> = {
+  square: [
+    [16, 14], [32, 14], [48, 14],
+    [16, 26], [32, 26], [48, 26],
+    [16, 38], [32, 38], [48, 38],
+  ],
+  line: [
+    [8, 18], [20, 18], [32, 18], [44, 18], [56, 18],
+    [14, 32], [26, 32], [38, 32], [50, 32],
+  ],
+  column: [
+    [24, 10], [40, 10],
+    [24, 20], [40, 20],
+    [24, 30], [40, 30],
+    [24, 40], [40, 40],
+  ],
+  skirmish: [
+    [10, 14], [32, 10], [54, 15],
+    [20, 26], [44, 25],
+    [12, 39], [34, 38], [52, 40],
+  ],
+  wedge: [
+    [32, 10],
+    [24, 20], [40, 20],
+    [16, 30], [32, 30], [48, 30],
+    [10, 40], [25, 40], [39, 40], [54, 40],
+  ],
+};
 
 const MatrixCard: React.FC<{
   title: string;
@@ -73,6 +103,8 @@ export const UnitInfoSheet: React.FC<UnitInfoSheetProps> = ({
   const formMod = FORMATION_MODIFIERS[unit.formation];
   const classSpec = UNIT_CLASS_SPECS[unit.unitClass];
   const factionMeta = FACTION_META[unit.faction];
+  const spriteUrl = BATTLE_UNIT_SPRITE_URLS[`${unit.faction}_${unit.unitClass}`];
+  const dots = FORMATION_DOTS[unit.formation];
 
   return (
     <div
@@ -88,7 +120,7 @@ export const UnitInfoSheet: React.FC<UnitInfoSheetProps> = ({
       >
         <div className="sheet-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="unit-mini-portrait" style={{ width: 54, height: 54 }}>
+            <div className="unit-mini-portrait" style={{ width: 58, height: 58 }}>
               <img src={getPortraitUrl(unit.portraitId)} alt={unit.commanderName} />
             </div>
             <div>
@@ -121,34 +153,51 @@ export const UnitInfoSheet: React.FC<UnitInfoSheetProps> = ({
           </button>
         </div>
 
-        {/* 기본 파라미터 요약 */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 8,
-            fontSize: '0.78rem',
-          }}
-        >
-          <div className="matrix-card">
-            <div style={{ color: 'var(--text-muted)' }}>병과 / 진형</div>
-            <div style={{ fontWeight: 700, marginTop: 2 }}>
-              {classSpec.name} · {formMod.shortName}
-            </div>
+        {/* 3D 병사 미니어처 프리뷰 + 진형 대형 도식 + 기본 파라미터 */}
+        <div className="unit-showcase-strip">
+          <div className={`unit-sprite-pedestal faction-${unit.faction}`}>
+            <img src={spriteUrl} alt={`${factionMeta.name} ${classSpec.name}`} />
+            <span>{classSpec.name}</span>
           </div>
-          <div className="matrix-card">
-            <div style={{ color: 'var(--text-muted)' }}>병력 / 사기</div>
-            <div style={{ fontWeight: 700, marginTop: 2 }} className="tabular">
-              {unit.troops}/{unit.maxTroops} ·{' '}
-              <span style={{ color: getMoraleColor(unit.morale) }}>
-                {unit.morale} ({getMoraleLabel(unit.morale)})
-              </span>
-            </div>
+          <div className="unit-formation-diagram">
+            <svg viewBox="0 0 64 48" aria-label={`${formMod.name} 대형`}>
+              <polygon
+                points="32,2 37,7 27,7"
+                fill="#ecd08c"
+              />
+              {dots.map(([dx, dy], idx) => (
+                <circle
+                  key={idx}
+                  cx={dx}
+                  cy={dy}
+                  r="3.2"
+                  fill={factionMeta.primaryColor}
+                  stroke="#f4e2b4"
+                  strokeWidth="0.9"
+                />
+              ))}
+            </svg>
+            <span>{formMod.shortName} 진형</span>
           </div>
-          <div className="matrix-card">
-            <div style={{ color: 'var(--text-muted)' }}>AP / 탄약 / 방향</div>
-            <div style={{ fontWeight: 700, marginTop: 2 }} className="tabular">
-              {unit.ap}/{unit.maxAp} · {unit.ammo}발 · {DIRECTION_LABELS[unit.facing]}
+          <div className="unit-showcase-stats tabular">
+            <div>
+              <small>병력 / 사기</small>
+              <b>
+                {unit.troops}/{unit.maxTroops} ·{' '}
+                <span style={{ color: getMoraleColor(unit.morale) }}>
+                  {unit.morale} ({getMoraleLabel(unit.morale)})
+                </span>
+              </b>
+            </div>
+            <div>
+              <small>AP / 탄약 / 방향</small>
+              <b>
+                {unit.ap}/{unit.maxAp} · {unit.ammo}발 · {DIRECTION_LABELS[unit.facing]}
+              </b>
+            </div>
+            <div>
+              <small>주둔 지형</small>
+              <b>{terrainSpec.name}</b>
             </div>
           </div>
         </div>

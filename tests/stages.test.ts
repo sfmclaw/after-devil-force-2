@@ -287,12 +287,12 @@ describe('5스테이지 캠페인 데이터 무결성, 스토리·에셋 검증 
     expect(WORLD_MAP_URL.includes('.svg')).toBe(false);
   });
 
-  it('v5 리마스터 3D 병사(전장15+컷씬15), 지형 텍스처(11), 3D 랜드마크(5) 에셋 매니페스트가 완벽히 완비되어 있다', () => {
+  it('v6 리마스터 3D 병사(전장15+컷씬15), 회화 지형(11), 3D 랜드마크(6) 에셋 매니페스트가 완벽히 완비되어 있다', () => {
     const stats = getAssetManifestStats();
     expect(stats.mapUnitSprites).toBe(15);
     expect(stats.battleUnitSprites).toBe(15);
     expect(stats.terrainTiles).toBe(11);
-    expect(stats.landmarks).toBe(5);
+    expect(stats.landmarks).toBe(6);
     expect(stats.portraits).toBe(20);
     expect(stats.scenes).toBe(6);
 
