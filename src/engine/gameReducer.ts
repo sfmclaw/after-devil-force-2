@@ -8,6 +8,7 @@ import { findDivisionCommandStatus } from './commandAura';
 import {
   FACING_CHANGE_AP_COST,
   FORMATION_MODIFIERS,
+  getTerrainMoveCost,
   MAGIC_CHARGE_AP_COST,
 } from './constants';
 import {
@@ -20,6 +21,7 @@ import type {
   BattleSubMode,
   CombatActionType,
   CombatResult,
+  DialogueLine,
   Direction,
   Formation,
   GameState,
@@ -34,6 +36,7 @@ import type {
 const SAVE_STORAGE_KEY = 'adf2_save_slots_v2';
 const CLEARED_STORAGE_KEY = 'adf2_cleared_stages_v2';
 const GRADES_STORAGE_KEY = 'adf2_stage_grades_v2';
+const SETTINGS_STORAGE_KEY = 'adf2_settings_v2';
 
 const GRADE_ORDER: Record<StageGrade, number> = { S: 4, A: 3, B: 2, C: 1 };
 
@@ -49,6 +52,76 @@ export const DEFAULT_SETTINGS: TacticalSettings = {
   graphicsQuality: 'hd',
   cameraPitch: 'quarter',
 };
+
+export function loadSavedSettings(): TacticalSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    const parsed = JSON.parse(raw) as Partial<TacticalSettings>;
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      bgmVolume:
+        typeof parsed.bgmVolume === 'number'
+          ? Math.max(0, Math.min(1, parsed.bgmVolume))
+          : DEFAULT_SETTINGS.bgmVolume,
+    };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export function saveSettings(settings: TacticalSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // 저장 불가 환경 무시
+  }
+}
+
+/** 증원 부대가 기존 생존 부대와 겹치지 않도록 가장 가까운 통행 가능 빈 타일을 탐색 */
+export function findFreeSpawnCoord(
+  unit: Pick<Battalion, 'x' | 'y' | 'unitClass' | 'faction'>,
+  existingUnits: Battalion[],
+  grid: TerrainType[][]
+): GridCoord {
+  const height = grid.length;
+  const width = grid[0]?.length ?? 0;
+  const occupied = new Set(
+    existingUnits.filter((u) => u.troops > 0).map((u) => coordKey(u.x, u.y))
+  );
+  const canStand = (x: number, y: number) => {
+    if (x < 0 || x >= width || y < 0 || y >= height) return false;
+    if (occupied.has(coordKey(x, y))) return false;
+    return getTerrainMoveCost(grid[y][x], unit.unitClass, unit.faction) < 999;
+  };
+
+  if (canStand(unit.x, unit.y)) {
+    return { x: unit.x, y: unit.y };
+  }
+  for (let radius = 1; radius <= 5; radius++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) !== radius) continue;
+        const nx = unit.x + dx;
+        const ny = unit.y + dy;
+        if (canStand(nx, ny)) {
+          return { x: nx, y: ny };
+        }
+      }
+    }
+  }
+  return { x: unit.x, y: unit.y };
+}
+
+function appendDialogueLines(
+  existing: DialogueLine[] | null,
+  incoming: DialogueLine[]
+): DialogueLine[] {
+  if (!existing || existing.length === 0) return incoming;
+  if (incoming.length === 0) return existing;
+  return [...existing, ...incoming];
+}
 
 export function createInitialTitleState(): GameState {
   return {
@@ -80,7 +153,7 @@ export function createInitialTitleState(): GameState {
     clearedStages: loadClearedStages(),
     stageGrades: loadStageGrades(),
     lastClearGrade: null,
-    settings: { ...DEFAULT_SETTINGS },
+    settings: loadSavedSettings(),
     resultMessage: '',
   };
 }
@@ -699,16 +772,22 @@ export function startEnemyPhase(
         !triggeredReinforcements.includes(idx)
       ) {
         triggeredReinforcements.push(idx);
-        const spawned = rev.units.map((u) => ({
-          ...u,
-          battalionStats: { ...u.battalionStats },
-          divisionStats: { ...u.divisionStats },
-          actedThisTurn: false,
-        }));
+        const spawned: Battalion[] = [];
+        for (const u of rev.units) {
+          const safePos = findFreeSpawnCoord(u, [...units, ...spawned], state.grid);
+          spawned.push({
+            ...u,
+            x: safePos.x,
+            y: safePos.y,
+            battalionStats: { ...u.battalionStats },
+            divisionStats: { ...u.divisionStats },
+            actedThisTurn: false,
+          });
+        }
         units = [...units, ...spawned];
         if (rev.lines.length > 0) {
-          activeDialogue = rev.lines;
-          dialogueAfterAction = 'battle';
+          activeDialogue = appendDialogueLines(activeDialogue, rev.lines);
+          if (dialogueAfterAction === 'none') dialogueAfterAction = 'battle';
         }
         newLogs.push(`⚠ 제${state.turn}턴 적군 증원 부대가 출현했습니다!`);
       }
@@ -779,23 +858,23 @@ export function stepEnemyAi(
       ? outcome.combats[outcome.combats.length - 1]
       : null;
 
-  // 적군 선공 시에도 특수 교전 회화 체크
+  // 적군 행동 중 발생한 모든 교전(요격+본공격 포함)에 대해 특수 교전 회화 체크
   let triggeredEncounters = state.triggeredEncounters;
   let activeDialogue = state.activeDialogue;
   let dialogueAfterAction = state.dialogueAfterAction;
-  if (latestCombat) {
+  for (const c of outcome.combats) {
     const enc = stage.specialEncounters.find(
       (e) =>
         !triggeredEncounters.includes(e.id) &&
-        ((e.commanderA === latestCombat.attackerCommanderId &&
-          e.commanderB === latestCombat.defenderCommanderId) ||
-          (e.commanderB === latestCombat.attackerCommanderId &&
-            e.commanderA === latestCombat.defenderCommanderId))
+        ((e.commanderA === c.attackerCommanderId &&
+          e.commanderB === c.defenderCommanderId) ||
+          (e.commanderB === c.attackerCommanderId &&
+            e.commanderA === c.defenderCommanderId))
     );
     if (enc) {
       triggeredEncounters = [...triggeredEncounters, enc.id];
-      activeDialogue = enc.lines;
-      dialogueAfterAction = 'battle';
+      activeDialogue = appendDialogueLines(activeDialogue, enc.lines);
+      if (dialogueAfterAction === 'none') dialogueAfterAction = 'battle';
     }
   }
 
@@ -874,30 +953,36 @@ export function startNextPlayerTurn(
       !triggeredReinforcements.includes(idx)
     ) {
       triggeredReinforcements.push(idx);
-      const spawned = rev.units.map((u) => ({
-        ...u,
-        battalionStats: { ...u.battalionStats },
-        divisionStats: { ...u.divisionStats },
-        actedThisTurn: false,
-      }));
+      const spawned: Battalion[] = [];
+      for (const u of rev.units) {
+        const safePos = findFreeSpawnCoord(u, [...units, ...spawned], state.grid);
+        spawned.push({
+          ...u,
+          x: safePos.x,
+          y: safePos.y,
+          battalionStats: { ...u.battalionStats },
+          divisionStats: { ...u.divisionStats },
+          actedThisTurn: false,
+        });
+      }
       units = [...units, ...spawned];
       if (rev.lines.length > 0) {
-        activeDialogue = rev.lines;
-        dialogueAfterAction = 'battle';
+        activeDialogue = appendDialogueLines(activeDialogue, rev.lines);
+        if (dialogueAfterAction === 'none') dialogueAfterAction = 'battle';
       }
       newLogs.push(`🎺 제${nextTurn}턴 아군 증원 부대 도착!`);
     }
   }
 
-  // 전투 중 턴 드라마 이벤트 체크
-  if (!activeDialogue && stage.turnEvents) {
+  // 전투 중 턴 드라마 이벤트 체크 (증원 회화가 있어도 누락 없이 이어붙임)
+  if (stage.turnEvents) {
     const te = stage.turnEvents.find(
       (ev) => ev.turn === nextTurn && !triggeredTurnEvents.includes(ev.id)
     );
     if (te) {
       triggeredTurnEvents.push(te.id);
-      activeDialogue = te.lines;
-      dialogueAfterAction = 'battle';
+      activeDialogue = appendDialogueLines(activeDialogue, te.lines);
+      if (dialogueAfterAction === 'none') dialogueAfterAction = 'battle';
     }
   }
 
@@ -957,7 +1042,8 @@ function applyOutcomeCheck(state: GameState, stage: StageDefinition): GameState 
       stageGrades: nextGrades,
       lastClearGrade: grade,
       resultMessage: outcome.reason,
-      activeDialogue: stage.victoryDialogue,
+      // 직전 특수 교전 대사가 있었다면 증발시키지 않고 승리 회화로 자연스럽게 이어붙임
+      activeDialogue: appendDialogueLines(state.activeDialogue, stage.victoryDialogue),
       dialogueAfterAction: isFinal ? 'campaign_ending' : 'stage_clear',
     };
   }
@@ -966,7 +1052,7 @@ function applyOutcomeCheck(state: GameState, stage: StageDefinition): GameState 
     return {
       ...state,
       resultMessage: outcome.reason,
-      activeDialogue: stage.defeatDialogue,
+      activeDialogue: appendDialogueLines(state.activeDialogue, stage.defeatDialogue),
       dialogueAfterAction: 'game_over',
     };
   }
@@ -1060,6 +1146,18 @@ export function saveGameToSlot(
       difficulty: state.settings.difficulty,
       state: cleanState,
     };
+    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(slots));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function deleteSaveSlot(slotId: string): boolean {
+  try {
+    const slots = loadSaveSlots();
+    if (!(slotId in slots)) return false;
+    delete slots[slotId];
     localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(slots));
     return true;
   } catch {

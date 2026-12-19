@@ -63,6 +63,8 @@ body,
   background-color: var(--bg-deep);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  word-break: keep-all;
+  overflow-wrap: break-word;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;

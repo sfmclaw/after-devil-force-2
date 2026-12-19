@@ -226,7 +226,8 @@ describe('5스테이지 캠페인 데이터 무결성, 스토리·에셋 검증 
         }
         expect(done, `Stage ${stage.id} round ${round} AI did not terminate`).toBe(true);
 
-        // 모든 생존 유닛의 병력/사기/AP/좌표 무결성 검증
+        // 모든 생존 유닛의 병력/사기/AP/좌표 무결성 및 좌표 중첩 불가 불변식 검증
+        const aliveCoords = new Set<string>();
         for (const u of state.units) {
           expect(Number.isNaN(u.troops)).toBe(false);
           expect(Number.isNaN(u.morale)).toBe(false);
@@ -235,6 +236,14 @@ describe('5스테이지 캠페인 데이터 무결성, 스토리·에셋 검증 
           expect(u.x).toBeLessThan(stage.width);
           expect(u.y).toBeGreaterThanOrEqual(0);
           expect(u.y).toBeLessThan(stage.height);
+          if (u.troops > 0) {
+            const cKey = `${u.x},${u.y}`;
+            expect(
+              aliveCoords.has(cKey),
+              `Stage ${stage.id} round ${round} overlapping alive units at ${cKey}`
+            ).toBe(false);
+            aliveCoords.add(cKey);
+          }
         }
 
         state = startNextPlayerTurn(state, stage);

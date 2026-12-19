@@ -109,6 +109,30 @@ export const EventDialog: React.FC<EventDialogProps> = ({
     }
   };
 
+  // 데스크톱 키보드 Space/Enter 회화 진행 및 Esc 로그 닫기 지원
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showBacklog) {
+        e.preventDefault();
+        setShowBacklog(false);
+        return;
+      }
+      if ((e.key === ' ' || e.key === 'Enter') && !showBacklog) {
+        e.preventDefault();
+        if (visibleChars < current.text.length) {
+          setVisibleChars(current.text.length);
+        } else if (index + 1 < lines.length) {
+          setIndex((prev) => prev + 1);
+          setVisibleChars(0);
+        } else {
+          onComplete();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showBacklog, visibleChars, current, index, lines.length, onComplete]);
+
   return (
     <div
       className="modal-backdrop dialogue-stage-backdrop"

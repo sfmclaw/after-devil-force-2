@@ -14,6 +14,7 @@ interface TitleScreenProps {
   onOpenCampaignMap: () => void;
   onStartStage: (stageId: number) => void;
   onLoadSlot: (slot: SaveSlotData) => void;
+  onOpenSaveManager: () => void;
   onChangeDifficulty: (mode: DifficultyMode) => void;
   onOpenCodex: () => void;
   onOpenManual: () => void;
@@ -39,13 +40,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenCampaignMap,
   onStartStage,
   onLoadSlot,
+  onOpenSaveManager,
   onChangeDifficulty,
   onOpenCodex,
   onOpenManual,
   onToggleSound,
 }) => {
   const autoSave = saveSlots['autosave'];
-  const manualSlot = saveSlots['slot1'];
+  const totalSavedCount = Object.keys(saveSlots).length;
 
   return (
     <main
@@ -126,25 +128,28 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </div>
         </div>
 
-        {autoSave && (
-          <button
-            id="btn-continue-auto"
-            className="adf-btn"
-            style={{ borderColor: 'var(--brass-mid)' }}
-            onClick={() => onLoadSlot(autoSave)}
-          >
-            ↺ 자동 저장 이어하기 (제{autoSave.stageId}장 · {autoSave.turn}턴)
-          </button>
-        )}
-
-        {manualSlot && (
-          <button
-            id="btn-continue-slot1"
-            className="adf-btn"
-            onClick={() => onLoadSlot(manualSlot)}
-          >
-            💾 수동 저장 불러오기 (제{manualSlot.stageId}장 · {manualSlot.turn}턴)
-          </button>
+        {(autoSave || totalSavedCount > 0) && (
+          <div style={{ display: 'grid', gridTemplateColumns: autoSave ? '1fr auto' : '1fr', gap: 6 }}>
+            {autoSave && (
+              <button
+                id="btn-continue-auto"
+                className="adf-btn"
+                style={{ borderColor: 'var(--brass-mid)', fontSize: '0.82rem' }}
+                onClick={() => onLoadSlot(autoSave)}
+              >
+                ↺ 자동 저장 이어하기 (제{autoSave.stageId}장 · {autoSave.turn}턴)
+              </button>
+            )}
+            <button
+              id="btn-title-saves"
+              className="adf-btn"
+              style={{ fontSize: '0.8rem', padding: '8px 11px' }}
+              onClick={onOpenSaveManager}
+              title="작전 저장 슬롯 관리"
+            >
+              💾 기록 ({totalSavedCount})
+            </button>
+          </div>
         )}
 
         <div>

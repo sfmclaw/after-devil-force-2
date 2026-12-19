@@ -3,6 +3,7 @@ import { getBattleShout } from '../src/data/characters';
 import { createBattalion, parseTerrainGrid } from '../src/data/stages/helpers';
 import { STAGE_1 } from '../src/data/stages/stage1';
 import { STAGE_3 } from '../src/data/stages/stage3';
+import { executeSingleEnemyUnitTurn } from '../src/engine/ai';
 import {
   executeCombat,
   findOverwatchShooter,
@@ -19,17 +20,26 @@ import {
   getFireApCost,
   getTerrainMoveCost,
   getVolleyApCost,
+  isSameSide,
 } from '../src/engine/constants';
 import {
   chargePlayerMagic,
   computeStageGrade,
   DEFAULT_SETTINGS,
+  deleteSaveSlot,
+  findFreeSpawnCoord,
   initStageState,
+  loadSavedSettings,
+  loadSaveSlots,
   movePlayerUnit,
+  performPlayerAttack,
+  saveGameToSlot,
+  saveSettings,
   startEnemyPhase,
   startNextPlayerTurn,
   undoLastPlayerMove,
 } from '../src/engine/gameReducer';
+import { computeReachableTiles } from '../src/engine/pathfinding';
 
 describe('원작 핵심 전술 규칙 및 고도화 엔진 검증', () => {
   it('사단 지휘권(맨해튼 3칸 마름모) 및 2×3 고정계수 행렬 곱산 정확성', () => {
@@ -574,5 +584,292 @@ describe('원작 핵심 전술 규칙 및 고도화 엔진 검증', () => {
     expect(resupplied.ammo).toBe(55); // 35 + 20
     expect(resupplied.morale).toBeGreaterThanOrEqual(68); // 기본 회복 + 성채 +4
     expect(nextTurn.battleLog.some((msg) => msg.includes('탄약 +20발 보급'))).toBe(true);
+  });
+
+  it('v7: 동맹 적 진영(라울+코넬)은 isSameSide로 판별되어 상호 요격 오사·이동 차단·공격이 발생하지 않는다', () => {
+    expect(isSameSide('raul', 'cornell')).toBe(true);
+    expect(isSameSide('quauda', 'quauda')).toBe(true);
+    expect(isSameSide('quauda', 'raul')).toBe(false);
+    expect(isSameSide('quauda', 'cornell')).toBe(false);
+
+    const grid = parseTerrainGrid(['.....', '.....', '.....']);
+    const raulWatcher = createBattalion({
+      id: 'rw',
+      name: '라울 보병',
+      commanderId: 'arkas',
+      faction: 'raul',
+      divisionId: 'r1',
+      divisionName: '라울',
+      unitClass: 'infantry',
+      x: 2,
+      y: 1,
+      facing: 'W',
+      troops: 800,
+    });
+    const cornellAlly = createBattalion({
+      id: 'ca',
+      name: '코넬 기병',
+      commanderId: 'neyuf',
+      faction: 'cornell',
+      divisionId: 'c1',
+      divisionName: '코넬',
+      unitClass: 'cavalry',
+      x: 0,
+      y: 1,
+      facing: 'E',
+      troops: 800,
+    });
+
+    // 라울 보병 전방 (1,1)에 코넬 동맹군이 진입해도 요격 오사가 절대 발생하지 않음
+    expect(
+      findOverwatchShooter(cornellAlly, { x: 1, y: 1 }, [raulWatcher, cornellAlly], 5, 3)
+    ).toBeNull();
+
+    // 동맹끼리 공격 프리뷰 차단
+    const friendlyFire = previewCombat(
+      raulWatcher,
+      { ...cornellAlly, x: 1, y: 1 },
+      'fire',
+      [raulWatcher, { ...cornellAlly, x: 1, y: 1 }],
+      grid
+    );
+    expect(friendlyFire.canExecute).toBe(false);
+
+    // 코넬 동맹군이 라울 아군이 서 있는 (2,1)을 통과하여 (3,1)로 도달 가능 (정지 불가, 통과 가능)
+    const reachable = computeReachableTiles(cornellAlly, [raulWatcher, cornellAlly], grid);
+    expect(reachable.has('2,1')).toBe(false);
+    expect(reachable.has('3,1')).toBe(true);
+  });
+
+  it('v7: 증원 좌표 점유 시 findFreeSpawnCoord 및 startEnemyPhase가 겹침 없이 빈 통행 가능 타일로 분산 배치한다', () => {
+    const grid = parseTerrainGrid([
+      '~~~~.',
+      '~....',
+      '.....',
+      '.....',
+    ]);
+    const blocker = createBattalion({
+      id: 'blk',
+      name: '점유 부대',
+      commanderId: 'ryudas',
+      faction: 'quauda',
+      divisionId: 'q1',
+      divisionName: '1사단',
+      unitClass: 'infantry',
+      x: 1,
+      y: 1,
+      facing: 'E',
+      troops: 900,
+    });
+
+    const free = findFreeSpawnCoord(
+      { x: 1, y: 1, unitClass: 'infantry', faction: 'raul' },
+      [blocker],
+      grid
+    );
+    expect(free).not.toEqual({ x: 1, y: 1 });
+    // 물 타일(~)이 아닌 통행 가능 타일에 배치되어야 함
+    expect(grid[free.y][free.x]).toBe('plain');
+
+    // 제3장 실제 증원 좌표(phase: 'player')에 기존 유닛을 강제 배치해도 startNextPlayerTurn 후 중복 좌표가 생기지 않아야 함
+    const realRev = STAGE_3.reinforcements[0];
+    expect(realRev).toBeDefined();
+    const base = initStageState(
+      STAGE_3,
+      { ...DEFAULT_SETTINGS, skipCutscene: true, soundEnabled: false },
+      [],
+      true
+    );
+    const targetSpawn = realRev.units[0];
+    const occupiedUnits = base.units.map((u, idx) =>
+      idx === 0 ? { ...u, x: targetSpawn.x, y: targetSpawn.y } : u
+    );
+    const afterPlayerRev = startNextPlayerTurn(
+      { ...base, screen: 'battle', turn: realRev.turn - 1, units: occupiedUnits },
+      STAGE_3
+    );
+    expect(afterPlayerRev.units.length).toBeGreaterThan(base.units.length);
+    const aliveCoords1 = new Set<string>();
+    for (const u of afterPlayerRev.units.filter((x) => x.troops > 0)) {
+      const key = `${u.x},${u.y}`;
+      expect(aliveCoords1.has(key), `Duplicate player-phase spawn coordinate ${key}`).toBe(false);
+      aliveCoords1.add(key);
+    }
+
+    // 적 페이즈 증원(startEnemyPhase) 경로 역시 동일하게 좌표 중첩이 발생하지 않아야 함
+    const enemyPhaseStage = {
+      ...STAGE_3,
+      reinforcements: [{ ...realRev, phase: 'enemy' as const }],
+    };
+    const afterEnemyRev = startEnemyPhase(
+      { ...base, screen: 'battle', turn: realRev.turn, units: occupiedUnits },
+      enemyPhaseStage
+    );
+    expect(afterEnemyRev.units.length).toBeGreaterThan(base.units.length);
+    const aliveCoords2 = new Set<string>();
+    for (const u of afterEnemyRev.units.filter((x) => x.troops > 0)) {
+      const key = `${u.x},${u.y}`;
+      expect(aliveCoords2.has(key), `Duplicate enemy-phase spawn coordinate ${key}`).toBe(false);
+      aliveCoords2.add(key);
+    }
+  });
+
+  it('v7: 충전 완료 적 마도병은 표적이 사거리 밖으로 이탈하면 교착하지 않고 재조준 또는 추격한다', () => {
+    const grid = parseTerrainGrid(Array.from({ length: 10 }, () => '.'.repeat(12)));
+    const chargedMage = createBattalion({
+      id: 'em_stall',
+      name: '제국 마도단',
+      commanderId: 'baldus',
+      faction: 'cornell',
+      divisionId: 'cm',
+      divisionName: '마도',
+      unitClass: 'mage',
+      x: 6,
+      y: 5,
+      facing: 'W',
+      troops: 40,
+      magicCharged: true,
+    });
+
+    // 케이스 A: 표적이 뒤쪽(동쪽) 2칸에 있을 때 — 서쪽만 보고 교착하지 않고 동쪽으로 회전해 재충전
+    const behindPlayer = createBattalion({
+      id: 'p_behind',
+      name: '쿼다 기병',
+      commanderId: 'kariut',
+      faction: 'quauda',
+      divisionId: 'q2',
+      divisionName: '2사단',
+      unitClass: 'cavalry',
+      x: 8,
+      y: 5,
+      facing: 'W',
+      troops: 800,
+    });
+    const resA = executeSingleEnemyUnitTurn(
+      chargedMage.id,
+      [chargedMage, behindPlayer],
+      grid,
+      STAGE_1,
+      'classic'
+    );
+    const mageA = resA.units.find((u) => u.id === chargedMage.id)!;
+    expect(mageA.facing).toBe('E');
+    expect(mageA.magicCharged).toBe(true);
+
+    // 케이스 B: 표적이 먼 거리(맨해튼 8칸)에 있을 때 — 충전 해제 후 전진 추격
+    const farPlayer = { ...behindPlayer, id: 'p_far', x: 0, y: 3 };
+    const resB = executeSingleEnemyUnitTurn(
+      chargedMage.id,
+      [chargedMage, farPlayer],
+      grid,
+      STAGE_1,
+      'classic'
+    );
+    const mageB = resB.units.find((u) => u.id === chargedMage.id)!;
+    expect(mageB.magicCharged).toBe(false);
+    const distBefore = Math.abs(chargedMage.x - farPlayer.x) + Math.abs(chargedMage.y - farPlayer.y);
+    const distAfter = Math.abs(mageB.x - farPlayer.x) + Math.abs(mageB.y - farPlayer.y);
+    expect(distAfter).toBeLessThan(distBefore);
+  });
+
+  it('v7: 특수 교전 회화와 스테이지 승리가 동시에 발생해도 회화가 덮어씌워지지 않고 순서대로 이어진다', () => {
+    const base = initStageState(
+      STAGE_1,
+      { ...DEFAULT_SETTINGS, skipCutscene: true, soundEnabled: false },
+      [],
+      true
+    );
+    const enc = STAGE_1.specialEncounters[0];
+    expect(enc).toBeDefined();
+
+    // 특수 교전 당사자 2명만 남기고 적 지휘관 병력을 1로 만들어 1격에 특수교전+승리 동시 유발
+    const playerUnit = base.units.find((u) => u.commanderId === enc.commanderA && u.faction === 'quauda')
+      ?? base.units.find((u) => u.commanderId === enc.commanderB && u.faction === 'quauda')!;
+    const enemyCommanderId =
+      playerUnit.commanderId === enc.commanderA ? enc.commanderB : enc.commanderA;
+    const bossUnit = base.units.find((u) => u.commanderId === enemyCommanderId && u.faction !== 'quauda')!;
+    expect(playerUnit).toBeDefined();
+    expect(bossUnit).toBeDefined();
+
+    const stagedUnits = [
+      { ...playerUnit, x: 4, y: 4, facing: 'E' as const, ap: 14, troops: 900 },
+      { ...bossUnit, x: 5, y: 4, facing: 'W' as const, troops: 1, isObjectiveTarget: true },
+    ];
+    const staged = {
+      ...base,
+      screen: 'battle' as const,
+      units: stagedUnits,
+    };
+
+    const { state: after } = performPlayerAttack(
+      staged,
+      STAGE_1,
+      playerUnit.id,
+      bossUnit.id,
+      'melee'
+    );
+    expect(after.dialogueAfterAction).toBe('stage_clear');
+    expect(after.activeDialogue).not.toBeNull();
+    // 특수 교전 대사 + 스테이지 승리 대사가 모두 보존되어야 함
+    expect(after.activeDialogue!.length).toBe(
+      enc.lines.length + STAGE_1.victoryDialogue.length
+    );
+    expect(after.activeDialogue![0].text).toBe(enc.lines[0].text);
+    expect(
+      after.activeDialogue![after.activeDialogue!.length - 1].text
+    ).toBe(STAGE_1.victoryDialogue[STAGE_1.victoryDialogue.length - 1].text);
+  });
+
+  it('v7: 환경설정 영속성(saveSettings/loadSavedSettings) 및 3슬롯 저장·삭제(saveToSlot/deleteSaveSlot)가 정확히 동작한다', () => {
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    };
+    const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: mockStorage,
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      saveSettings({
+        ...DEFAULT_SETTINGS,
+        difficulty: 'strategist',
+        bgmVolume: 0.8,
+        graphicsQuality: 'standard',
+        cameraPitch: 'birdseye',
+        soundEnabled: false,
+      });
+      const loaded = loadSavedSettings();
+      expect(loaded.difficulty).toBe('strategist');
+      expect(loaded.bgmVolume).toBe(0.8);
+      expect(loaded.graphicsQuality).toBe('standard');
+      expect(loaded.cameraPitch).toBe('birdseye');
+      expect(loaded.soundEnabled).toBe(false);
+
+      const st = initStageState(STAGE_1, loaded, [1], true);
+      expect(saveGameToSlot('slot1', st, STAGE_1.title)).toBe(true);
+      expect(saveGameToSlot('slot2', { ...st, turn: 4 }, STAGE_1.title)).toBe(true);
+      expect(Object.keys(loadSaveSlots())).toEqual(['slot1', 'slot2']);
+      expect(loadSaveSlots().slot2.turn).toBe(4);
+
+      expect(deleteSaveSlot('slot1')).toBe(true);
+      const afterDel = loadSaveSlots();
+      expect(afterDel.slot1).toBeUndefined();
+      expect(afterDel.slot2).toBeDefined();
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        value: prevStorage,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 });

@@ -31,7 +31,7 @@ export const TacticsManualModal: React.FC<TacticsManualModalProps> = ({
       >
         <div className="sheet-header">
           <h2 className="sheet-title">📖 쿼다 왕국군 전술 교범 (원작 규칙 안내)</h2>
-          <button className="icon-btn" onClick={onClose}>
+          <button id="btn-close-manual" className="icon-btn" onClick={onClose}>
             ✕
           </button>
         </div>
@@ -88,17 +88,21 @@ export const TacticsManualModal: React.FC<TacticsManualModalProps> = ({
 
         <section style={{ fontSize: '0.82rem', lineHeight: 1.6 }}>
           <h3 style={{ margin: '0 0 4px', color: 'var(--brass-bright)', fontSize: '0.9rem' }}>
-            3. 원작 고유 핵심 규칙 5가지
+            3. 원작 고유 핵심 규칙 6가지
           </h3>
           <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-secondary)' }}>
             <li>
               <b>사단 지휘권(3칸 마름모)</b>: 사단 직영대대(★)로부터 3칸 이내면 명판에{' '}
-              <b style={{ color: '#f5d442' }}>빨강+노랑 2줄 띠</b>가 표시되며 사단 지휘력 보너스가
-              적용됩니다. 이탈 시 <b style={{ color: '#8cb7f5' }}>파랑+흰색 띠</b>(1.0 고정).
+              <b style={{ color: '#f5d442' }}>빨강+노랑 2줄 띠</b>와 황금 지휘 연결선이 표시되며
+              사단 지휘력 보너스가 적용됩니다. 이탈 시 <b style={{ color: '#8cb7f5' }}>파랑+흰색 띠</b>(1.0 고정).
             </li>
             <li>
-              <b>요격 사격(Overwatch)</b>: 턴 종료 시 사격 AP(보병 5, 기병 8)와 탄약을 남겨두면,
-              적 턴에 전방 1칸(기병은 좌우 포함)으로 접근한 적에게 자동 사격합니다.
+              <b>요격 사격(Overwatch)</b>: 턴 종료 시 사격 AP(보병 5, 기병 8)와 탄약을 남겨두면
+              부대 좌상단에 <b style={{ color: '#5be8df' }}>청록 요격 링</b>이 켜지며, 적 턴에 전방 1칸(기병은 좌우 포함)으로 접근한 적에게 자동 사격합니다.
+            </li>
+            <li>
+              <b>성채 탄약 보급</b>: 아군 부대가 <b>성채(Castle)</b> 타일 위에서 다음 턴을 맞이하면
+              탄약 <b>+20발</b>이 자동 보급되고 사기가 <b>+4</b> 추가 회복됩니다.
             </li>
             <li>
               <b>쿼다 정예 우위</b>: 쿼다군 보병은 사격 AP가 타국보다 1 적으며(5/6), <b>설원</b> 이동
@@ -106,7 +110,7 @@ export const TacticsManualModal: React.FC<TacticsManualModalProps> = ({
             </li>
             <li>
               <b>마도병 6칸 마름모 사거리</b>: 1턴 충전 후 다음 턴에 전방 6칸 마름모 범위를 초토화합니다.
-              단, 한 칸만 움직여도 충전이 해제되며 적 공격 한 방에 전멸하니 기병으로 암살하세요.
+              단, 이동/회전 시 충전이 해제되며 적 공격 한 방에 전멸하니 기병으로 암살하세요.
             </li>
             <li>
               <b>기병 후방 백병 불가</b>: 원작 그대로 보병·중보병은 기병의 후방에서 백병전을 걸 수
@@ -115,13 +119,13 @@ export const TacticsManualModal: React.FC<TacticsManualModalProps> = ({
           </ul>
         </section>
 
-        <section style={{ fontSize: '0.8rem', lineHeight: 1.55, color: 'var(--text-secondary)' }}>
-          <b style={{ color: 'var(--brass-bright)' }}>📱 전술 편의 기능 & 모바일 조작:</b>{' '}
-          상단 <b>[부대]</b>에서 전체 편제표를 열어 즉시 이동하고, <b>[위협]</b>으로 적
-          마도병(보라)·요격 사격(주황) 구역을 한눈에 확인하세요. 순수 이동 직후에는{' '}
-          <b>[↺ 이동 취소]</b>로 AP를 복원할 수 있으며, 빈 타일을 탭하면 지형 방어·이동 비용이
-          표시됩니다. 한 손가락 드래그로 지도 이동, 두 손가락 핀치로 확대/축소하며 2단계 탭으로
-          실수 없이 명령을 내립니다.
+        <section style={{ fontSize: '0.79rem', lineHeight: 1.56, color: 'var(--text-secondary)' }}>
+          <b style={{ color: 'var(--brass-bright)' }}>📱 조감 카메라 · 모바일 & 데스크톱 조작:</b>{' '}
+          좌하단 <b>[광역 / 표준 / 근접]</b>과 <b>[쿼터뷰 ↔ 고각조감]</b>으로 전장 전체를 자유롭게 내려다보세요.
+          순수 이동 직후에는 <b>[↺ 이동 취소]</b>로 AP를 복원할 수 있으며, 메뉴(☰)에서 <b>고화질 HD/표준 절전</b> 전환 및 <b>수동 3슬롯 저장</b>이 가능합니다.
+          <div style={{ marginTop: 4, color: 'var(--text-muted)', fontSize: '0.73rem' }}>
+            데스크톱 단축키: <b>Tab</b> 다음 부대 · <b>1/2/3</b> 광역/표준/근접 · <b>P</b> 고각조감 · <b>M</b> 미니맵 · <b>R</b> 편제표 · <b>Z</b> 이동취소 · <b>Esc</b> 취소/닫기
+          </div>
         </section>
 
         <button className="adf-btn adf-btn-primary" onClick={onClose}>

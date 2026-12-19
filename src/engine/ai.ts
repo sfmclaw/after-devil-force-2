@@ -113,6 +113,23 @@ export function executeSingleEnemyUnitTurn(
       }
     }
 
+    // 이미 충전 완료했으나 아군이 사거리 밖으로 이탈한 경우 충전을 해제하고 재조준·추격
+    if (unit.magicCharged) {
+      const bestDirNow = getDirectionBetween(unit, nearestPlayer);
+      if (isInMagicRange({ ...unit, facing: bestDirNow }, nearestPlayer) && unit.ap >= 1) {
+        unit = {
+          ...unit,
+          facing: bestDirNow,
+          ap: Math.max(0, unit.ap - 1),
+          magicCharged: false,
+        };
+        replaceUnit(unit);
+      } else {
+        unit = { ...unit, magicCharged: false };
+        replaceUnit(unit);
+      }
+    }
+
     const bestDir = getDirectionBetween(unit, nearestPlayer);
     const turnedCandidate = { ...unit, facing: bestDir };
     if (
@@ -229,12 +246,37 @@ export function executeSingleEnemyUnitTurn(
       replaceUnit(unit);
     }
 
+    // 용기병 척탄 우선 활용
+    if (unit.unitClass === 'dragoon' && unit.grenades > 0 && unit.ap >= 6) {
+      const prevG = previewCombat(unit, adjacentTarget, 'grenade', units, grid, difficulty);
+      if (prevG.canExecute) {
+        const { updatedAttacker, updatedDefender, result } = executeCombat(
+          unit,
+          adjacentTarget,
+          'grenade',
+          units,
+          grid,
+          false,
+          difficulty,
+          stage.weather
+        );
+        replaceUnit(updatedAttacker);
+        replaceUnit(updatedDefender);
+        combats.push(result);
+        logs.push(
+          `${unit.name}의 척탄 돌격 → ${adjacentTarget.name} (병력 -${result.defenderTroopsBefore - result.defenderTroopsAfter}, 사기 -${result.defenderMoraleBefore - result.defenderMoraleAfter})`
+        );
+        unit = getUnit(unitId)!;
+      }
+    }
+
     const preferMelee =
       adjacentTarget.morale <= 45 ||
       unit.unitClass === 'heavy_infantry' ||
       unit.ammo < 1;
 
-    if (!preferMelee) {
+    const currentAdj = getUnit(adjacentTarget.id);
+    if (!preferMelee && unit.troops > 0 && currentAdj && currentAdj.troops > 0) {
       const volleyCost = getVolleyApCost(unit.unitClass, unit.faction);
       const fireCost = getFireApCost(unit.unitClass, unit.faction);
       if (unit.formation !== 'line' && unit.ap >= volleyCost + 2 && unit.ammo >= 25) {
@@ -251,7 +293,7 @@ export function executeSingleEnemyUnitTurn(
 
       const prev = previewCombat(
         unit,
-        adjacentTarget,
+        currentAdj,
         action,
         units,
         grid,
@@ -260,7 +302,7 @@ export function executeSingleEnemyUnitTurn(
       if (prev.canExecute) {
         const { updatedAttacker, updatedDefender, result } = executeCombat(
           unit,
-          adjacentTarget,
+          currentAdj,
           action,
           units,
           grid,
@@ -272,7 +314,7 @@ export function executeSingleEnemyUnitTurn(
         replaceUnit(updatedDefender);
         combats.push(result);
         logs.push(
-          `${unit.name}의 ${action === 'volley' ? '일제사격' : action === 'fire' ? '사격' : '백병전'} → ${adjacentTarget.name} (병력 -${result.defenderTroopsBefore - result.defenderTroopsAfter}, 사기 -${result.defenderMoraleBefore - result.defenderMoraleAfter})`
+          `${unit.name}의 ${action === 'volley' ? '일제사격' : action === 'fire' ? '사격' : '백병전'} → ${currentAdj.name} (병력 -${result.defenderTroopsBefore - result.defenderTroopsAfter}, 사기 -${result.defenderMoraleBefore - result.defenderMoraleAfter})`
         );
         unit = getUnit(unitId)!;
       }
@@ -323,12 +365,17 @@ export function executeSingleEnemyUnitTurn(
         unit = { ...unit, facing: targetDir, ap: unit.ap - 1 };
         replaceUnit(unit);
       }
-      const prev = previewCombat(unit, rangeTarget, 'fire', units, grid, difficulty);
+      const volleyCost = getVolleyApCost(unit.unitClass, unit.faction);
+      const rangedAction =
+        unit.ap >= volleyCost && unit.ammo >= 25 && rangeTarget.morale >= 50
+          ? 'volley'
+          : 'fire';
+      const prev = previewCombat(unit, rangeTarget, rangedAction, units, grid, difficulty);
       if (prev.canExecute) {
         const { updatedAttacker, updatedDefender, result } = executeCombat(
           unit,
           rangeTarget,
-          'fire',
+          rangedAction,
           units,
           grid,
           false,
@@ -338,7 +385,9 @@ export function executeSingleEnemyUnitTurn(
         replaceUnit(updatedAttacker);
         replaceUnit(updatedDefender);
         combats.push(result);
-        logs.push(`${unit.name}의 원거리 사격 → ${rangeTarget.name}`);
+        logs.push(
+          `${unit.name}의 원거리 ${rangedAction === 'volley' ? '일제사격' : '사격'} → ${rangeTarget.name}`
+        );
         unit = getUnit(unitId)!;
       }
     } else if (unit.troops > 0) {

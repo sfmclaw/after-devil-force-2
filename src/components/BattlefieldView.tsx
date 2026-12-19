@@ -68,8 +68,9 @@ interface BattlefieldViewProps {
   onOpenRoster: () => void;
   onOpenCodex: () => void;
   onOpenManual: () => void;
-  onSaveManual: () => void;
+  onOpenSaveManager: () => void;
   onToggleSound: () => void;
+  onCycleVolume: () => void;
   onToggleAura: () => void;
   onToggleThreat: () => void;
   onToggleSkipCutscene: () => void;
@@ -78,6 +79,7 @@ interface BattlefieldViewProps {
   onOpenCampaignMap: () => void;
   onBackToTitle: () => void;
   cameraFocusTarget: GridCoord | null;
+  shortcutsDisabled?: boolean;
 }
 
 const FORMATIONS: Formation[] = ['square', 'line', 'column', 'skirmish', 'wedge'];
@@ -111,8 +113,9 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
   onOpenRoster,
   onOpenCodex,
   onOpenManual,
-  onSaveManual,
+  onOpenSaveManager,
   onToggleSound,
+  onCycleVolume,
   onToggleAura,
   onToggleThreat,
   onToggleSkipCutscene,
@@ -121,6 +124,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
   onOpenCampaignMap,
   onBackToTitle,
   cameraFocusTarget,
+  shortcutsDisabled = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [showFormationBar, setShowFormationBar] = useState(false);
@@ -128,7 +132,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
   const [showLog, setShowLog] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [selectedTile, setSelectedTile] = useState<GridCoord | null>(null);
-  const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [confirmEndTurn, setConfirmEndTurn] = useState(false);
 
   const cameraPitch = state.settings.cameraPitch ?? 'quarter';
   const graphicsQuality = state.settings.graphicsQuality ?? 'hd';
@@ -468,6 +472,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
   const handleTileTap = useCallback(
     (coord: GridCoord) => {
       setShowMenu(false);
+      setConfirmEndTurn(false);
       if (
         coord.x < 0 ||
         coord.x >= state.width ||
@@ -656,40 +661,43 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     forceCameraTick((n) => n + 1);
   };
 
-  const applyCameraPreset = (preset: 'overview' | 'standard' | 'closeup') => {
-    const isNarrow = window.innerWidth < 520;
-    const zoom =
-      preset === 'overview'
-        ? computeOverviewZoom(cameraPitch)
-        : preset === 'closeup'
-          ? isNarrow
-            ? 1.48
-            : 1.65
-          : isNarrow
-            ? 0.88
-            : 1.04;
-    const targetTile =
-      preset === 'overview'
-        ? { x: (state.width - 1) / 2, y: (state.height - 1) / 2 }
-        : selectedUnit ?? {
-            x: (state.width - 1) / 2,
-            y: (state.height - 1) / 2,
-          };
-    const nextCam = centerCameraOnTile(
-      targetTile.x,
-      targetTile.y,
-      zoom,
-      cameraPitch
-    );
-    cameraGoalRef.current = {
-      offsetX: nextCam.offsetX,
-      offsetY: nextCam.offsetY,
-      zoom,
-    };
-    forceCameraTick((n) => n + 1);
-  };
+  const applyCameraPreset = useCallback(
+    (preset: 'overview' | 'standard' | 'closeup') => {
+      const isNarrow = window.innerWidth < 520;
+      const zoom =
+        preset === 'overview'
+          ? computeOverviewZoom(cameraPitch)
+          : preset === 'closeup'
+            ? isNarrow
+              ? 1.48
+              : 1.65
+            : isNarrow
+              ? 0.88
+              : 1.04;
+      const targetTile =
+        preset === 'overview'
+          ? { x: (state.width - 1) / 2, y: (state.height - 1) / 2 }
+          : selectedUnit ?? {
+              x: (state.width - 1) / 2,
+              y: (state.height - 1) / 2,
+            };
+      const nextCam = centerCameraOnTile(
+        targetTile.x,
+        targetTile.y,
+        zoom,
+        cameraPitch
+      );
+      cameraGoalRef.current = {
+        offsetX: nextCam.offsetX,
+        offsetY: nextCam.offsetY,
+        zoom,
+      };
+      forceCameraTick((n) => n + 1);
+    },
+    [cameraPitch, computeOverviewZoom, selectedUnit, state.height, state.width]
+  );
 
-  const focusNextPlayerUnit = () => {
+  const focusNextPlayerUnit = useCallback(() => {
     const players = state.units.filter(
       (u) => u.troops > 0 && u.faction === 'quauda'
     );
@@ -697,6 +705,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     const curIdx = players.findIndex((u) => u.id === selectedUnit?.id);
     const next = players[(curIdx + 1) % players.length];
     setSelectedTile(null);
+    setConfirmEndTurn(false);
     onSelectUnit(next.id, true);
     const targetCam = centerCameraOnTile(
       next.x,
@@ -708,7 +717,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
       offsetX: targetCam.offsetX,
       offsetY: targetCam.offsetY,
     };
-  };
+  }, [cameraPitch, onSelectUnit, selectedUnit?.id, state.units]);
 
   const isPlayerControllable =
     state.phase === 'player' && selectedUnit?.faction === 'quauda';
@@ -743,18 +752,128 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     };
   }, [selectedTile, state.grid, selectedUnit]);
 
-  const triggerSave = () => {
-    onSaveManual();
+  const readyPlayerUnitsCount = useMemo(
+    () =>
+      state.units.filter(
+        (u) => u.troops > 0 && u.faction === 'quauda' && u.ap >= 5
+      ).length,
+    [state.units]
+  );
+
+  // 페이즈·턴·스테이지 전환 시 턴 종료 확인 팝오버 자동 초기화
+  useEffect(() => {
+    setConfirmEndTurn(false);
+  }, [state.phase, state.turn, stage.id, state.pendingTarget]);
+
+  const handleRequestEndTurn = useCallback(() => {
+    if (state.phase !== 'player') return;
     setShowMenu(false);
-    setSaveToast('수동 슬롯에 저장됨');
-    window.setTimeout(() => setSaveToast(null), 1800);
-  };
+    setShowFormationBar(false);
+    setShowFacingBar(false);
+    onSetPendingTarget(null);
+    setSelectedTile(null);
+    if (readyPlayerUnitsCount > 0) {
+      setConfirmEndTurn(true);
+    } else {
+      setConfirmEndTurn(false);
+      onEndPlayerTurn();
+    }
+  }, [state.phase, readyPlayerUnitsCount, onSetPendingTarget, onEndPlayerTurn]);
+
+  const volumeLabel =
+    state.settings.bgmVolume < 0.35
+      ? '소 (22%)'
+      : state.settings.bgmVolume < 0.65
+        ? '중 (50%)'
+        : '대 (80%)';
 
   const canUndoMove =
     state.phase === 'player' &&
     state.lastMoveUndo !== null &&
     !pendingMoveNode &&
     !pendingCombatPreview;
+
+  // 데스크톱 전술 키보드 단축키 (Tab/N, 1/2/3, P, M, R, Z, Esc)
+  useEffect(() => {
+    if (shortcutsDisabled || state.screen !== 'battle') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === 'Tab' || e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        focusNextPlayerUnit();
+      } else if (e.key === '1') {
+        applyCameraPreset('overview');
+      } else if (e.key === '2') {
+        applyCameraPreset('standard');
+      } else if (e.key === '3') {
+        applyCameraPreset('closeup');
+      } else if (e.key === 'p' || e.key === 'P') {
+        onToggleCameraPitch();
+      } else if (e.key === 'm' || e.key === 'M') {
+        setShowMenu(false);
+        setConfirmEndTurn(false);
+        onOpenMinimap();
+      } else if (e.key === 'r' || e.key === 'R') {
+        setShowMenu(false);
+        setConfirmEndTurn(false);
+        onOpenRoster();
+      } else if ((e.key === 'z' || e.key === 'Z') && canUndoMove) {
+        onUndoMove();
+      } else if (e.key === 'Escape') {
+        if (
+          confirmEndTurn ||
+          showMenu ||
+          showFormationBar ||
+          showFacingBar ||
+          state.pendingTarget ||
+          selectedTile ||
+          state.battleSubMode !== 'idle'
+        ) {
+          setConfirmEndTurn(false);
+          setShowMenu(false);
+          setShowFormationBar(false);
+          setShowFacingBar(false);
+          onSetPendingTarget(null);
+          setSelectedTile(null);
+          if (state.battleSubMode !== 'idle') {
+            onSetSubMode('idle');
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    shortcutsDisabled,
+    state.screen,
+    state.pendingTarget,
+    state.battleSubMode,
+    canUndoMove,
+    confirmEndTurn,
+    showMenu,
+    showFormationBar,
+    showFacingBar,
+    selectedTile,
+    focusNextPlayerUnit,
+    applyCameraPreset,
+    onToggleCameraPitch,
+    onOpenMinimap,
+    onOpenRoster,
+    onUndoMove,
+    onSetPendingTarget,
+    onSetSubMode,
+  ]);
 
   return (
     <div className="battle-shell">
@@ -852,13 +971,24 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
               <span>군악·효과음 사운드</span>
               <b>{state.settings.soundEnabled ? 'ON' : 'OFF'}</b>
             </button>
+            <button
+              id="btn-battle-volume"
+              className="dropdown-item"
+              onClick={onCycleVolume}
+            >
+              <span>음향 볼륨 조절</span>
+              <b>{volumeLabel}</b>
+            </button>
             <div className="dropdown-divider" />
             <button
-              id="btn-save-game"
+              id="btn-open-saves"
               className="dropdown-item"
-              onClick={triggerSave}
+              onClick={() => {
+                setShowMenu(false);
+                onOpenSaveManager();
+              }}
             >
-              <span>💾 현재 전장 수동 저장</span>
+              <span>💾 작전 기록 관리 (3슬롯)</span>
             </button>
             <button
               id="btn-battle-codex"
@@ -921,11 +1051,6 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
           <div className="map-top-pills">
             <div className="map-objective-pill">
               <strong>승리:</strong> {stage.victory.description}
-              {saveToast && (
-                <span style={{ marginLeft: 8, color: '#5be8df', fontWeight: 700 }}>
-                  [{saveToast}]
-                </span>
-              )}
             </div>
             {(threatChargedMagic.length > 0 || state.settings.showThreatOverlay) && (
               <div className="map-threat-pill">
@@ -963,7 +1088,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
               className="zoom-btn"
               onClick={focusNextPlayerUnit}
               aria-label="다음 아군 부대"
-              title="다음 아군 부대"
+              title="다음 아군 부대 (Tab / N)"
             >
               ▶
             </button>
@@ -979,7 +1104,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
           </div>
 
           {/* 좌하단 3단 조감 카메라 프리셋 & 시야각 전환 바 */}
-          {!pendingMoveNode && !pendingCombatPreview && !inspectedTileInfo && (() => {
+          {!pendingMoveNode && !pendingCombatPreview && !inspectedTileInfo && !confirmEndTurn && (() => {
             const effectiveZoom =
               cameraGoalRef.current?.zoom ?? cameraRef.current.zoom;
             return (
@@ -992,7 +1117,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                   id="btn-cam-overview"
                   className={`cam-preset-btn ${effectiveZoom <= 0.74 ? 'active' : ''}`}
                   onClick={() => applyCameraPreset('overview')}
-                  title="전장 전체를 내려다보는 광역 조감"
+                  title="전장 전체를 내려다보는 광역 조감 (1)"
                 >
                   광역
                 </button>
@@ -1000,7 +1125,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                   id="btn-cam-standard"
                   className={`cam-preset-btn ${effectiveZoom > 0.74 && effectiveZoom < 1.35 ? 'active' : ''}`}
                   onClick={() => applyCameraPreset('standard')}
-                  title="원작 표준 전술 시점"
+                  title="원작 표준 전술 시점 (2)"
                 >
                   표준
                 </button>
@@ -1008,7 +1133,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                   id="btn-cam-closeup"
                   className={`cam-preset-btn ${effectiveZoom >= 1.35 ? 'active' : ''}`}
                   onClick={() => applyCameraPreset('closeup')}
-                  title="3D 병사 대대 근접 확대"
+                  title="3D 병사 대대 근접 확대 (3)"
                 >
                   근접
                 </button>
@@ -1016,7 +1141,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                   id="btn-cam-pitch"
                   className={`cam-preset-btn ${cameraPitch === 'birdseye' ? 'active' : ''}`}
                   onClick={onToggleCameraPitch}
-                  title="쿼터뷰 ↔ 고각 조감 각도 전환"
+                  title="쿼터뷰 ↔ 고각 조감 각도 전환 (P)"
                 >
                   {cameraPitch === 'birdseye' ? '고각조감' : '쿼터뷰'}
                 </button>
@@ -1025,15 +1150,53 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
           })()}
 
           {/* 직전 이동 취소(Undo) 플로팅 버튼 */}
-          {canUndoMove && (
+          {canUndoMove && !confirmEndTurn && (
             <button
               id="btn-undo-move"
               className="undo-float-btn adf-panel"
               onClick={onUndoMove}
-              title="직전 이동 취소 (AP 복원)"
+              title="직전 이동 취소 (Z)"
             >
               ↺ 이동 취소
             </button>
+          )}
+
+          {/* 턴 종료 오조작 방지 확인 팝오버 */}
+          {confirmEndTurn && state.phase === 'player' && (
+            <div
+              className="pending-confirm-bar turn-confirm-bar adf-panel"
+              role="alertdialog"
+              aria-label="턴 종료 확인"
+            >
+              <div className="pending-info">
+                <strong>턴 종료 확인:</strong> 아직 행동 여유(AP 5+)가 남은 아군 대대가{' '}
+                <b className="tabular" style={{ color: '#ffd966' }}>
+                  {readyPlayerUnitsCount}개
+                </b>{' '}
+                남아 있습니다. 그대로 적군 페이즈로 넘기시겠습니까?
+              </div>
+              <div className="pending-actions">
+                <button
+                  id="btn-cancel-end-turn"
+                  className="adf-btn"
+                  style={{ minHeight: 38, padding: '4px 10px', fontSize: '0.78rem' }}
+                  onClick={() => setConfirmEndTurn(false)}
+                >
+                  취소
+                </button>
+                <button
+                  id="btn-confirm-end-turn"
+                  className="adf-btn adf-btn-gold"
+                  style={{ minHeight: 38, padding: '4px 12px', fontSize: '0.8rem' }}
+                  onClick={() => {
+                    setConfirmEndTurn(false);
+                    onEndPlayerTurn();
+                  }}
+                >
+                  그대로 턴 종료 ✓
+                </button>
+              </div>
+            </div>
           )}
 
           {/* 빈 타일 지형 툴팁 칩 */}
@@ -1513,10 +1676,14 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                       selectedUnit.unitClass === 'dragoon' ? 'span 1' : 'span 2',
                   }}
                   disabled={state.phase !== 'player'}
-                  onClick={onEndPlayerTurn}
+                  onClick={handleRequestEndTurn}
                 >
                   <span>턴 종료</span>
-                  <small>적 페이즈 진행</small>
+                  <small>
+                    {readyPlayerUnitsCount > 0
+                      ? `여유 ${readyPlayerUnitsCount}부대 · 적 페이즈`
+                      : '적 페이즈 진행'}
+                  </small>
                 </button>
               </div>
             </>

@@ -492,3 +492,8 @@ export function getMoraleLabel(morale: number): string {
   if (morale > 0) return '붕괴직전';
   return '와해';
 }
+
+/** 아군(쿼다) vs 적 연합군(라울·코넬) 진영 피아 식별 */
+export function isSameSide(a: Faction, b: Faction): boolean {
+  return (a === 'quauda') === (b === 'quauda');
+}

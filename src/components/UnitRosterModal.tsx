@@ -4,10 +4,12 @@ import { findDivisionCommandStatus } from '../engine/commandAura';
 import {
   FACTION_META,
   FORMATION_MODIFIERS,
+  getFireApCost,
   getMoraleColor,
   UNIT_CLASS_SPECS,
 } from '../engine/constants';
 import type { Battalion } from '../engine/types';
+import { MAP_UNIT_SPRITE_URLS } from '../renderer/assetRegistry';
 
 interface UnitRosterModalProps {
   units: Battalion[];
@@ -30,7 +32,7 @@ export const UnitRosterModal: React.FC<UnitRosterModalProps> = ({
   const aliveEnemies = units.filter((u) => u.troops > 0 && u.faction !== 'quauda');
   const list = tab === 'quauda' ? alivePlayers : aliveEnemies;
 
-  const readyCount = alivePlayers.filter((u) => u.ap >= 4).length;
+  const readyCount = alivePlayers.filter((u) => u.ap >= 5).length;
 
   return (
     <div
@@ -88,6 +90,13 @@ export const UnitRosterModal: React.FC<UnitRosterModalProps> = ({
             const isSelected = u.id === selectedUnitId;
             const troopPct = Math.max(0, Math.min(100, (u.troops / u.maxTroops) * 100));
             const factionMeta = FACTION_META[u.faction];
+            const fireAp = getFireApCost(u.unitClass, u.faction);
+            const overwatchReady =
+              u.unitClass !== 'mage' &&
+              u.ap >= fireAp &&
+              u.ammo >= 1 &&
+              u.morale > 0;
+            const spriteUrl = MAP_UNIT_SPRITE_URLS[`${u.faction}_${u.unitClass}`];
 
             return (
               <div
@@ -105,6 +114,10 @@ export const UnitRosterModal: React.FC<UnitRosterModalProps> = ({
                   <img src={getPortraitUrl(u.portraitId)} alt={u.commanderName} />
                 </div>
 
+                <div className="roster-mini-sprite" title={UNIT_CLASS_SPECS[u.unitClass].name}>
+                  <img src={spriteUrl} alt={UNIT_CLASS_SPECS[u.unitClass].name} />
+                </div>
+
                 <div className="roster-info">
                   <div className="roster-name-row">
                     <span className="roster-name">
@@ -114,11 +127,14 @@ export const UnitRosterModal: React.FC<UnitRosterModalProps> = ({
                     <span className={`aura-tag ${cmd.inAura ? 'in' : 'out'}`}>
                       {cmd.inAura ? '지휘권' : '이탈'}
                     </span>
+                    {overwatchReady && (
+                      <span className="roster-badge overwatch">⚡요격</span>
+                    )}
                     {u.magicCharged && (
                       <span className="roster-badge charged">✦ 충전</span>
                     )}
                     {u.isObjectiveTarget && (
-                      <span className="roster-badge target">표적</span>
+                      <span className="roster-badge target">♛ 표적</span>
                     )}
                   </div>
 
@@ -141,6 +157,17 @@ export const UnitRosterModal: React.FC<UnitRosterModalProps> = ({
                       </b>
                       /{u.maxAp}
                     </span>
+                    {u.unitClass !== 'mage' && (
+                      <span>
+                        · 탄{' '}
+                        <b style={{ color: u.ammo < 15 ? '#ff969c' : 'var(--text-primary)' }}>
+                          {u.ammo}
+                        </b>
+                      </span>
+                    )}
+                    {u.unitClass === 'dragoon' && (
+                      <span>· 척탄 {u.grenades}</span>
+                    )}
                   </div>
 
                   <div className="roster-hp-track">

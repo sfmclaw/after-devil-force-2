@@ -1,7 +1,7 @@
 /**
  * Web Audio API 기반 1998년 GM/FM 신스 4성부 군악 오케스트레이션 & 효과음 엔진
- * - 멜로디(브라스/현악) + 화음 패드 + 베이스 + 스네어/팀파니 군악 행진 리듬
- * - iOS Safari 오디오 잠금 해제 자동 처리
+ * - 마스터 컴프레서(DynamicsCompressorNode) + 이중 디튠 브라스 합주로 깨짐 없는 풍부한 군악 사운드
+ * - iOS Safari 오디오 잠금 해제 및 백그라운드(visibilitychange) 자동 일시정지·복귀 대응
  */
 
 export type BgmTrack = 'none' | 'title' | 'briefing' | 'quauda' | 'enemy' | 'boss' | 'victory';
@@ -16,7 +16,11 @@ export type SfxType =
   | 'magic'
   | 'charge'
   | 'depot_boom'
-  | 'phase';
+  | 'phase'
+  | 'overwatch'
+  | 'resupply'
+  | 'victory_fanfare'
+  | 'defeat_bell';
 
 const NOTE_FREQ: Record<string, number> = {
   G2: 98.0,
@@ -51,6 +55,7 @@ const NOTE_FREQ: Record<string, number> = {
 interface TrackPattern {
   tempoMs: number;
   wave: OscillatorType;
+  richEnsemble?: boolean;
   melody: Array<string | null>;
   harmony: Array<string | null>;
   bass: Array<string | null>;
@@ -62,6 +67,7 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
   title: {
     tempoMs: 340,
     wave: 'triangle',
+    richEnsemble: true,
     melody: [
       'D4', null, 'A4', 'G4', 'F4', 'E4', 'D4', null,
       'F4', null, 'C5', 'Bb4', 'A4', null, 'G4', null,
@@ -114,6 +120,7 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
   quauda: {
     tempoMs: 235,
     wave: 'sawtooth',
+    richEnsemble: true,
     melody: [
       'D4', 'D4', 'F4', 'A4', 'G4', 'F4', 'E4', 'A4',
       'D5', null, 'C5', 'Bb4', 'A4', null, 'G4', null,
@@ -166,6 +173,7 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
   boss: {
     tempoMs: 215,
     wave: 'sawtooth',
+    richEnsemble: true,
     melody: [
       'D4', 'F4', 'A4', 'D5', 'C5', 'Bb4', 'A4', 'G4',
       'F4', 'E4', 'D4', 'F4', 'A4', null, 'A4', 'Bb4',
@@ -192,6 +200,7 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
   victory: {
     tempoMs: 265,
     wave: 'triangle',
+    richEnsemble: true,
     melody: [
       'F4', 'A4', 'C5', null, 'D5', 'C5', 'A4', 'G4',
       'F4', 'G4', 'A4', 'C5', 'D5', null, 'F5', null,
@@ -219,14 +228,34 @@ const BGM_PATTERNS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private masterOut: AudioNode | null = null;
   private enabled = true;
-  private volume = 0.42;
+  private volume = 0.45;
   private currentTrack: BgmTrack = 'none';
   private stepIndex = 0;
   private timerId: number | null = null;
+  private lifecycleBound = false;
+  private pageHidden = false;
+
+  private bindVisibilityLifecycle(): void {
+    if (this.lifecycleBound || typeof document === 'undefined') return;
+    this.lifecycleBound = true;
+    document.addEventListener('visibilitychange', () => {
+      this.pageHidden = document.hidden;
+      if (!this.ctx) return;
+      if (document.hidden) {
+        if (this.ctx.state === 'running') {
+          void this.ctx.suspend();
+        }
+      } else if (this.enabled && this.ctx.state === 'suspended') {
+        void this.ctx.resume();
+      }
+    });
+  }
 
   public unlock(): void {
     if (typeof window === 'undefined') return;
+    this.bindVisibilityLifecycle();
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
@@ -235,8 +264,21 @@ class SoundEngine {
 
     if (!this.ctx) {
       this.ctx = new AudioCtx();
+      // 마스터 컴프레서로 브라스+효과음 동시 출력 시 클리핑 방지
+      if (typeof this.ctx.createDynamicsCompressor === 'function') {
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.knee.value = 18;
+        comp.ratio.value = 6;
+        comp.attack.value = 0.005;
+        comp.release.value = 0.14;
+        comp.connect(this.ctx.destination);
+        this.masterOut = comp;
+      } else {
+        this.masterOut = this.ctx.destination;
+      }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' && !this.pageHidden) {
       void this.ctx.resume();
     }
   }
@@ -275,7 +317,9 @@ class SoundEngine {
     if (typeof window === 'undefined' || this.currentTrack === 'none') return;
     const pattern = BGM_PATTERNS[this.currentTrack];
     this.timerId = window.setInterval(() => {
-      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      if (!this.enabled || this.pageHidden || !this.ctx || this.ctx.state !== 'running') {
+        return;
+      }
       const idx = this.stepIndex % pattern.melody.length;
       const melNote = pattern.melody[idx];
       const harmNote = pattern.harmony[idx];
@@ -284,10 +328,15 @@ class SoundEngine {
       const dur = (pattern.tempoMs / 1000) * 0.88;
 
       if (melNote && NOTE_FREQ[melNote]) {
-        this.playTone(NOTE_FREQ[melNote], dur, pattern.wave, 0.068 * this.volume);
+        const f = NOTE_FREQ[melNote];
+        this.playTone(f, dur, pattern.wave, 0.062 * this.volume);
+        // 90년대 GM 브라스/현악 이중 디튠 합주 레이어
+        if (pattern.richEnsemble) {
+          this.playTone(f * 1.004, dur * 0.96, 'triangle', 0.032 * this.volume);
+        }
       }
       if (harmNote && NOTE_FREQ[harmNote]) {
-        this.playTone(NOTE_FREQ[harmNote], dur * 1.1, 'triangle', 0.042 * this.volume);
+        this.playTone(NOTE_FREQ[harmNote], dur * 1.12, 'triangle', 0.042 * this.volume);
       }
       if (bassNote && NOTE_FREQ[bassNote]) {
         this.playTone(NOTE_FREQ[bassNote], dur, 'triangle', 0.088 * this.volume);
@@ -298,7 +347,7 @@ class SoundEngine {
       }
       if (percHit === 2 || percHit === 3) {
         // 군악 스네어
-        this.playNoiseBurst(0.065, 0.055 * this.volume, 2800);
+        this.playNoiseBurst(0.065, 0.052 * this.volume, 2800);
       }
       this.stepIndex++;
     }, pattern.tempoMs);
@@ -318,7 +367,7 @@ class SoundEngine {
     const filter = this.ctx.createBiquadFilter();
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1950, now);
+    filter.frequency.setValueAtTime(2050, now);
 
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
@@ -332,7 +381,7 @@ class SoundEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.masterOut ?? this.ctx.destination);
 
     osc.start(now);
     osc.stop(now + duration + 0.02);
@@ -360,14 +409,14 @@ class SoundEngine {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.masterOut ?? this.ctx.destination);
     src.start();
   }
 
   public playSfx(sfx: SfxType): void {
     this.unlock();
     if (!this.enabled || !this.ctx) return;
-    const v = Math.max(0.15, this.volume);
+    const v = Math.max(0.18, this.volume);
 
     switch (sfx) {
       case 'click':
@@ -423,6 +472,42 @@ class SoundEngine {
         this.playTone(330, 0.14, 'triangle', 0.18 * v);
         window.setTimeout(() => this.playTone(440, 0.14, 'triangle', 0.18 * v), 110);
         window.setTimeout(() => this.playTone(587, 0.28, 'triangle', 0.2 * v), 220);
+        break;
+      case 'overwatch':
+        this.playTone(740, 0.08, 'square', 0.12 * v, 520);
+        window.setTimeout(() => {
+          this.playNoiseBurst(0.24, 0.32 * v, 1500);
+          this.playTone(135, 0.12, 'sawtooth', 0.15 * v, 45);
+        }, 70);
+        break;
+      case 'resupply':
+        this.playTone(440, 0.1, 'triangle', 0.15 * v);
+        window.setTimeout(() => this.playTone(554, 0.1, 'triangle', 0.15 * v), 90);
+        window.setTimeout(() => this.playTone(659, 0.18, 'triangle', 0.17 * v), 180);
+        break;
+      case 'victory_fanfare':
+        [
+          { f: 349.23, t: 0, d: 0.15 },
+          { f: 440.0, t: 130, d: 0.15 },
+          { f: 523.25, t: 260, d: 0.18 },
+          { f: 698.46, t: 420, d: 0.48 },
+        ].forEach((n) => {
+          window.setTimeout(() => {
+            this.playTone(n.f, n.d, 'triangle', 0.22 * v);
+            this.playTone(n.f * 0.5, n.d, 'sawtooth', 0.09 * v);
+          }, n.t);
+        });
+        break;
+      case 'defeat_bell':
+        [
+          { f: 293.66, t: 0, d: 0.28 },
+          { f: 261.63, t: 240, d: 0.28 },
+          { f: 220.0, t: 480, d: 0.52 },
+        ].forEach((n) => {
+          window.setTimeout(() => {
+            this.playTone(n.f, n.d, 'triangle', 0.18 * v);
+          }, n.t);
+        });
         break;
     }
   }

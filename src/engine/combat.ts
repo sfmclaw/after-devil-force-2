@@ -5,6 +5,7 @@ import {
   FORMATION_MODIFIERS,
   getFireApCost,
   getVolleyApCost,
+  isSameSide,
   MAGIC_CAST_AP_COST,
   UNIT_CLASS_SPECS,
 } from './constants';
@@ -246,9 +247,9 @@ export function previewCombat(
   let canExecute = true;
   let blockedReason: string | undefined;
 
-  if (attacker.faction === defender.faction) {
+  if (isSameSide(attacker.faction, defender.faction)) {
     canExecute = false;
-    blockedReason = '아군 부대는 공격할 수 없습니다.';
+    blockedReason = '아군(동맹) 부대는 공격할 수 없습니다.';
   } else if (attacker.troops <= 0 || defender.troops <= 0) {
     canExecute = false;
     blockedReason = '이미 괴멸한 부대입니다.';
@@ -648,7 +649,7 @@ export function findOverwatchShooter(
 ): Battalion | null {
   for (const watcher of allUnits) {
     if (watcher.troops <= 0) continue;
-    if (watcher.faction === movingUnit.faction) continue;
+    if (isSameSide(watcher.faction, movingUnit.faction)) continue;
     if (watcher.unitClass === 'mage') continue;
     if (watcher.morale <= 0) continue;
 

@@ -1,4 +1,4 @@
-import { getTerrainMoveCost } from './constants';
+import { getTerrainMoveCost, isSameSide } from './constants';
 import type { Battalion, Direction, GridCoord, MoveNode, TerrainType } from './types';
 
 const CARDINAL_DIRS: Array<{ dx: number; dy: number; dir: Direction }> = [
@@ -24,7 +24,7 @@ export function getDirectionBetween(from: GridCoord, to: GridCoord): Direction {
 
 /**
  * AP 제약 다익스트라 탐색으로 유닛이 이동 가능한 모든 타일과 최단 경로 산출
- * - 아군 타일은 통과 가능하지만 최종 정지 불가
+ * - 아군(동맹) 타일은 통과 가능하지만 최종 정지 불가
  * - 적군 타일은 통과·정지 모두 불가
  * - 사기가 0(와해)인 부대는 이동 AP 효율이 절반으로 저하됨 (비용 2배)
  */
@@ -70,8 +70,8 @@ export function computeReachableTiles(
 
       const nKey = coordKey(nx, ny);
       const occupant = occupied.get(nKey);
-      // 적 유닛이 점유한 타일은 통과 불가
-      if (occupant && occupant.faction !== unit.faction) continue;
+      // 적 진영 유닛이 점유한 타일은 통과 불가 (동맹 연합군은 통과 가능)
+      if (occupant && !isSameSide(occupant.faction, unit.faction)) continue;
 
       const terrain = grid[ny][nx];
       const baseStepCost = getTerrainMoveCost(terrain, unit.unitClass, unit.faction);
@@ -90,7 +90,7 @@ export function computeReachableTiles(
     }
   }
 
-  // 시작 타일 및 아군 점유 타일은 최종 정지 목록에서 제외
+  // 시작 타일 및 다른 부대 점유 타일은 최종 정지 목록에서 제외
   const reachable = new Map<string, MoveNode>();
   for (const [key, cost] of bestCost.entries()) {
     if (key === startKey) continue;
@@ -104,7 +104,7 @@ export function computeReachableTiles(
 }
 
 /**
- * AI가 목표 좌표로 접근할 때 사용할 전역 최단 경로(AP 제한 없음, 적 유닛 회피)
+ * AI가 목표 좌표로 접근할 때 사용할 전역 최단 경로(AP 제한 없음, 적 진영 유닛 회피)
  */
 export function findGlobalPathToward(
   unit: Battalion,
@@ -117,7 +117,7 @@ export function findGlobalPathToward(
 
   const enemyTiles = new Set<string>();
   for (const u of allUnits) {
-    if (u.troops > 0 && u.faction !== unit.faction) {
+    if (u.troops > 0 && !isSameSide(u.faction, unit.faction)) {
       enemyTiles.add(coordKey(u.x, u.y));
     }
   }

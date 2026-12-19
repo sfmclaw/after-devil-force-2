@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { soundEngine } from './audio/soundEngine';
 import { BattleCutsceneModal } from './components/BattleCutsceneModal';
 import { BattlefieldView } from './components/BattlefieldView';
@@ -8,11 +8,13 @@ import { CodexModal } from './components/CodexModal';
 import { EventDialog } from './components/EventDialog';
 import { LoadingScreen } from './components/LoadingScreen';
 import { MinimapModal } from './components/MinimapModal';
+import { SaveSlotModal } from './components/SaveSlotModal';
 import { TacticsManualModal } from './components/TacticsManualModal';
 import { TitleScreen } from './components/TitleScreen';
 import { UnitInfoSheet } from './components/UnitInfoSheet';
 import { UnitRosterModal } from './components/UnitRosterModal';
 import { getPortraitUrl } from './data/characters';
+import { TITLE_BG_URL } from './data/portraitAssets';
 import { CAMPAIGN_STAGES, getStageById } from './data/stages';
 import {
   changePlayerFacing,
@@ -20,11 +22,13 @@ import {
   chargePlayerMagic,
   createInitialTitleState,
   DEFAULT_SETTINGS,
+  deleteSaveSlot,
   initStageState,
   loadSaveSlots,
   movePlayerUnit,
   performPlayerAttack,
   saveGameToSlot,
+  saveSettings,
   setBattleSubMode,
   startEnemyPhase,
   startNextPlayerTurn,
@@ -46,6 +50,7 @@ import type {
   StageGrade,
 } from './engine/types';
 import {
+  getStageSceneUrl,
   preloadCoreAssets,
   prewarmSecondaryAssets,
   type PreloadProgress,
@@ -67,6 +72,9 @@ export const App: React.FC = () => {
     stageLabel: '고화질 전장 에셋 초기화 중...',
   });
   const [state, setState] = useState<GameState>(() => createInitialTitleState());
+  const stateRef = useRef<GameState>(state);
+  stateRef.current = state;
+
   const [saveSlots, setSaveSlots] = useState<Record<string, SaveSlotData>>(() =>
     loadSaveSlots()
   );
@@ -75,6 +83,7 @@ export const App: React.FC = () => {
   const [showRoster, setShowRoster] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
   const [showManual, setShowManual] = useState(false);
+  const [showSaves, setShowSaves] = useState(false);
   const [cameraFocusTarget, setCameraFocusTarget] = useState<GridCoord | null>(
     null
   );
@@ -95,6 +104,33 @@ export const App: React.FC = () => {
       active = false;
     };
   }, []);
+
+  // 사용자 환경설정 변경 시 자동 영속 저장
+  useEffect(() => {
+    saveSettings(state.settings);
+  }, [state.settings]);
+
+  // 글로벌 ESC 키로 열려 있는 최상위 모달 닫기
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (showSaves) {
+        setShowSaves(false);
+      } else if (infoUnit) {
+        setInfoUnit(null);
+      } else if (showRoster) {
+        setShowRoster(false);
+      } else if (showMinimap) {
+        setShowMinimap(false);
+      } else if (showCodex) {
+        setShowCodex(false);
+      } else if (showManual) {
+        setShowManual(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showSaves, infoUnit, showRoster, showMinimap, showCodex, showManual]);
 
   const stage = getStageById(state.stageId);
 
@@ -129,7 +165,7 @@ export const App: React.FC = () => {
     }, durationMs + 60);
   }, []);
 
-  // 화면/페이즈/장별 BGM 자동 전환 (6트랙 4성부 군악)
+  // 화면/페이즈/장별 BGM 자동 전환 (6트랙 4성부 군악) + 승패 팡파레
   useEffect(() => {
     soundEngine.setEnabled(state.settings.soundEnabled);
     soundEngine.setVolume(state.settings.bgmVolume);
@@ -146,6 +182,10 @@ export const App: React.FC = () => {
       state.screen === 'campaign_ending'
     ) {
       soundEngine.playBgm('victory');
+      soundEngine.playSfx('victory_fanfare');
+    } else if (state.screen === 'game_over') {
+      soundEngine.playBgm('none');
+      soundEngine.playSfx('defeat_bell');
     } else if (state.screen === 'battle') {
       if (state.phase === 'enemy') {
         soundEngine.playBgm('enemy');
@@ -171,7 +211,7 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [state.phaseBanner]);
 
-  // 적 페이즈 AI 순차 실행 루프 (부대 이동 애니메이션 + 카메라 자동 추적 + 성채 보급 팝업 포함)
+  // 적 페이즈 AI 순차 실행 루프 (React 18 배칭 안전화: stateRef 기반 동기 계산 후 상태 반영)
   useEffect(() => {
     if (
       state.screen !== 'battle' ||
@@ -184,69 +224,66 @@ export const App: React.FC = () => {
     }
 
     const timer = window.setTimeout(() => {
-      let animPayload: { unitId: string; path: GridCoord[]; focus?: GridCoord } | null = null;
-      const resupplyPopups: Array<{ x: number; y: number; gained: number }> = [];
+      const prev = stateRef.current;
+      if (
+        prev.screen !== 'battle' ||
+        prev.phase !== 'enemy' ||
+        prev.activeCutscene ||
+        prev.activeDialogue ||
+        prev.phaseBanner
+      ) {
+        return;
+      }
 
-      setState((prev) => {
-        const curStage = getStageById(prev.stageId);
-        const {
-          state: afterStep,
-          done,
-          combat,
-          actedUnitId,
-          movedTo,
-          movedPath,
-        } = stepEnemyAi(prev, curStage);
+      const curStage = getStageById(prev.stageId);
+      const {
+        state: afterStep,
+        done,
+        combat,
+        actedUnitId,
+        movedTo,
+        movedPath,
+      } = stepEnemyAi(prev, curStage);
 
-        if (actedUnitId && movedPath && movedPath.length > 1) {
-          animPayload = { unitId: actedUnitId, path: movedPath, focus: movedTo };
-        } else if (movedTo) {
-          animPayload = { unitId: actedUnitId ?? '', path: [], focus: movedTo };
-        }
+      if (combat) {
+        soundEngine.playSfx(combat.isOverwatch ? 'overwatch' : combat.actionType);
+      }
 
-        if (combat) {
-          soundEngine.playSfx(combat.actionType);
-        }
+      if (actedUnitId && movedPath && movedPath.length > 1) {
+        triggerMoveAnimation(actedUnitId, movedPath);
+      }
+      if (movedTo) {
+        setCameraFocusTarget({ ...movedTo });
+      }
 
-        if (done) {
-          const nextPlayerState = startNextPlayerTurn(afterStep, curStage);
-          for (const nextUnit of nextPlayerState.units) {
-            if (nextUnit.faction !== 'quauda' || nextUnit.troops <= 0) continue;
-            const prevUnit = afterStep.units.find((u) => u.id === nextUnit.id);
-            if (prevUnit && nextUnit.ammo > prevUnit.ammo) {
-              resupplyPopups.push({
-                x: nextUnit.x,
-                y: nextUnit.y,
-                gained: nextUnit.ammo - prevUnit.ammo,
-              });
-            }
+      if (done) {
+        const nextPlayerState = startNextPlayerTurn(afterStep, curStage);
+        const resupplyPopups: Array<{ x: number; y: number; gained: number }> = [];
+        for (const nextUnit of nextPlayerState.units) {
+          if (nextUnit.faction !== 'quauda' || nextUnit.troops <= 0) continue;
+          const prevUnit = afterStep.units.find((u) => u.id === nextUnit.id);
+          if (prevUnit && nextUnit.ammo > prevUnit.ammo) {
+            resupplyPopups.push({
+              x: nextUnit.x,
+              y: nextUnit.y,
+              gained: nextUnit.ammo - prevUnit.ammo,
+            });
           }
-          saveGameToSlot('autosave', nextPlayerState, curStage.title);
-          setSaveSlots(loadSaveSlots());
-          return nextPlayerState;
         }
-        return afterStep;
-      });
+        saveGameToSlot('autosave', nextPlayerState, curStage.title);
+        setSaveSlots(loadSaveSlots());
+        setState(nextPlayerState);
 
-      if (animPayload) {
-        const p = animPayload as {
-          unitId: string;
-          path: GridCoord[];
-          focus?: GridCoord;
-        };
-        if (p.path.length > 1) {
-          triggerMoveAnimation(p.unitId, p.path);
+        if (resupplyPopups.length > 0) {
+          soundEngine.playSfx('resupply');
+          for (const pop of resupplyPopups) {
+            spawnFieldPopup(pop.x, pop.y, `📦 보급 +${pop.gained}`, '#7fe8b7');
+          }
         }
-        if (p.focus) {
-          setCameraFocusTarget({ ...p.focus });
-        }
+        return;
       }
 
-      if (resupplyPopups.length > 0) {
-        for (const pop of resupplyPopups) {
-          spawnFieldPopup(pop.x, pop.y, `📦 보급 +${pop.gained}`, '#7fe8b7');
-        }
-      }
+      setState(afterStep);
     }, 420);
 
     return () => window.clearTimeout(timer);
@@ -298,6 +335,20 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const handleSaveToSlot = useCallback((slotId: string) => {
+    soundEngine.playSfx('click');
+    const cur = stateRef.current;
+    const curStage = getStageById(cur.stageId);
+    saveGameToSlot(slotId, cur, curStage.title);
+    setSaveSlots(loadSaveSlots());
+  }, []);
+
+  const handleDeleteSlot = useCallback((slotId: string) => {
+    soundEngine.playSfx('click');
+    deleteSaveSlot(slotId);
+    setSaveSlots(loadSaveSlots());
+  }, []);
+
   const handleChangeDifficulty = useCallback((mode: DifficultyMode) => {
     soundEngine.unlock();
     soundEngine.playSfx('click');
@@ -338,22 +389,21 @@ export const App: React.FC = () => {
   const handleStartBattle = useCallback(() => {
     soundEngine.unlock();
     soundEngine.playSfx('phase');
-    setState((prev) => {
-      const curStage = getStageById(prev.stageId);
-      const next: GameState = {
-        ...prev,
-        screen: 'battle',
-        battleSubMode: 'move',
-        phaseBanner: {
-          label: 'QUAUDA PHASE',
-          subLabel: `TURN 1 · ${curStage.title}`,
-          faction: 'quauda',
-        },
-      };
-      saveGameToSlot('autosave', next, curStage.title);
-      setSaveSlots(loadSaveSlots());
-      return next;
-    });
+    const prev = stateRef.current;
+    const curStage = getStageById(prev.stageId);
+    const next: GameState = {
+      ...prev,
+      screen: 'battle',
+      battleSubMode: 'move',
+      phaseBanner: {
+        label: 'QUAUDA PHASE',
+        subLabel: `TURN 1 · ${curStage.title}`,
+        faction: 'quauda',
+      },
+    };
+    saveGameToSlot('autosave', next, curStage.title);
+    setSaveSlots(loadSaveSlots());
+    setState(next);
   }, []);
 
   const handleSelectUnit = useCallback(
@@ -380,35 +430,34 @@ export const App: React.FC = () => {
     setState((prev) => ({ ...prev, pendingTarget: coord }));
   }, []);
 
+  // React 18 배칭 안전 이동 핸들러: 동기 계산 후 애니메이션·팝업·효과음 100% 확정 발동
   const handleMoveUnit = useCallback(
     (unitId: string, dest: GridCoord) => {
-      soundEngine.playSfx('move');
-      let movedPathOut: GridCoord[] = [];
-      let depotPop = false;
-      let overwatchPop = false;
+      const prev = stateRef.current;
+      const curStage = getStageById(prev.stageId);
+      const {
+        state: next,
+        overwatchCombat,
+        depotDestroyedNow,
+        movedPath,
+      } = movePlayerUnit(prev, curStage, unitId, dest);
 
-      setState((prev) => {
-        const curStage = getStageById(prev.stageId);
-        const {
-          state: next,
-          overwatchCombat,
-          depotDestroyedNow,
-          movedPath,
-        } = movePlayerUnit(prev, curStage, unitId, dest);
-        movedPathOut = movedPath;
-        depotPop = depotDestroyedNow;
-        overwatchPop = Boolean(overwatchCombat);
-        if (depotDestroyedNow) soundEngine.playSfx('depot_boom');
-        if (overwatchCombat) soundEngine.playSfx('fire');
-        return next;
-      });
+      setState(next);
 
-      if (movedPathOut.length > 1) {
-        triggerMoveAnimation(unitId, movedPathOut);
-        const last = movedPathOut[movedPathOut.length - 1];
-        if (depotPop) {
+      if (depotDestroyedNow) {
+        soundEngine.playSfx('depot_boom');
+      } else if (overwatchCombat) {
+        soundEngine.playSfx('overwatch');
+      } else {
+        soundEngine.playSfx('move');
+      }
+
+      if (movedPath.length > 1) {
+        triggerMoveAnimation(unitId, movedPath);
+        const last = movedPath[movedPath.length - 1];
+        if (depotDestroyedNow) {
           spawnFieldPopup(last.x, last.y, '🔥 병참 거점 폭파!', '#ffbe55');
-        } else if (overwatchPop) {
+        } else if (overwatchCombat) {
           spawnFieldPopup(last.x, last.y, '⚡ 적군 요격 사격!', '#ff8a8a');
         }
       }
@@ -419,43 +468,41 @@ export const App: React.FC = () => {
   const handleUndoMove = useCallback(() => {
     soundEngine.playSfx('click');
     setMoveAnim(null);
-    setState((prev) => {
-      if (prev.lastMoveUndo) {
-        spawnFieldPopup(
-          prev.lastMoveUndo.prevX,
-          prev.lastMoveUndo.prevY,
-          '↺ 이동 취소',
-          '#8ac2ff'
-        );
-      }
-      return undoLastPlayerMove(prev);
-    });
+    const prev = stateRef.current;
+    if (prev.lastMoveUndo) {
+      spawnFieldPopup(
+        prev.lastMoveUndo.prevX,
+        prev.lastMoveUndo.prevY,
+        '↺ 이동 취소',
+        '#8ac2ff'
+      );
+    }
+    setState(undoLastPlayerMove(prev));
   }, [spawnFieldPopup]);
 
   const handleAttackUnit = useCallback(
     (attackerId: string, defenderId: string, action: CombatActionType) => {
       soundEngine.playSfx(action);
-      setState((prev) => {
-        const curStage = getStageById(prev.stageId);
-        const defBefore = prev.units.find((u) => u.id === defenderId);
-        const { state: next, combat } = performPlayerAttack(
-          prev,
-          curStage,
-          attackerId,
-          defenderId,
-          action
+      const prev = stateRef.current;
+      const curStage = getStageById(prev.stageId);
+      const defBefore = prev.units.find((u) => u.id === defenderId);
+      const { state: next, combat } = performPlayerAttack(
+        prev,
+        curStage,
+        attackerId,
+        defenderId,
+        action
+      );
+      setState(next);
+      if (combat && defBefore && prev.settings.skipCutscene) {
+        const loss = combat.defenderTroopsBefore - combat.defenderTroopsAfter;
+        spawnFieldPopup(
+          defBefore.x,
+          defBefore.y,
+          combat.defenderDestroyed ? `💥 괴멸! (-${loss})` : `⚔ -${loss}`,
+          '#ff8585'
         );
-        if (combat && defBefore && prev.settings.skipCutscene) {
-          const loss = combat.defenderTroopsBefore - combat.defenderTroopsAfter;
-          spawnFieldPopup(
-            defBefore.x,
-            defBefore.y,
-            combat.defenderDestroyed ? `💥 괴멸! (-${loss})` : `⚔ -${loss}`,
-            '#ff8585'
-          );
-        }
-        return next;
-      });
+      }
     },
     [spawnFieldPopup]
   );
@@ -479,13 +526,12 @@ export const App: React.FC = () => {
   const handleChargeMagic = useCallback(
     (unitId: string) => {
       soundEngine.playSfx('charge');
-      setState((prev) => {
-        const u = prev.units.find((x) => x.id === unitId);
-        if (u) {
-          spawnFieldPopup(u.x, u.y, '✦ 마력 충전 완료!', '#d8a6ff');
-        }
-        return chargePlayerMagic(prev, unitId);
-      });
+      const prev = stateRef.current;
+      const u = prev.units.find((x) => x.id === unitId);
+      if (u) {
+        spawnFieldPopup(u.x, u.y, '✦ 마력 충전 완료!', '#d8a6ff');
+      }
+      setState(chargePlayerMagic(prev, unitId));
     },
     [spawnFieldPopup]
   );
@@ -494,12 +540,6 @@ export const App: React.FC = () => {
     soundEngine.playSfx('phase');
     setState((prev) => startEnemyPhase(prev, getStageById(prev.stageId)));
   }, []);
-
-  const handleSaveManual = useCallback(() => {
-    soundEngine.playSfx('click');
-    saveGameToSlot('slot1', state, stage.title);
-    setSaveSlots(loadSaveSlots());
-  }, [state, stage.title]);
 
   const handleToggleSound = useCallback(() => {
     soundEngine.unlock();
@@ -510,6 +550,23 @@ export const App: React.FC = () => {
         soundEnabled: !prev.settings.soundEnabled,
       },
     }));
+  }, []);
+
+  const handleCycleVolume = useCallback(() => {
+    soundEngine.unlock();
+    soundEngine.playSfx('click');
+    setState((prev) => {
+      const cur = prev.settings.bgmVolume;
+      const nextVol = cur < 0.35 ? 0.5 : cur < 0.65 ? 0.8 : 0.22;
+      return {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          soundEnabled: true,
+          bgmVolume: nextVol,
+        },
+      };
+    });
   }, []);
 
   const handleToggleAura = useCallback(() => {
@@ -598,6 +655,17 @@ export const App: React.FC = () => {
     return 'C';
   })();
 
+  const hasOpenModal = Boolean(
+    infoUnit ||
+      showMinimap ||
+      showRoster ||
+      showCodex ||
+      showManual ||
+      showSaves ||
+      state.activeCutscene ||
+      state.activeDialogue
+  );
+
   if (!assetsReady) {
     return <LoadingScreen progress={preloadProgress} />;
   }
@@ -619,6 +687,10 @@ export const App: React.FC = () => {
           }}
           onStartStage={handleStartStage}
           onLoadSlot={handleLoadSlot}
+          onOpenSaveManager={() => {
+            setSaveSlots(loadSaveSlots());
+            setShowSaves(true);
+          }}
           onChangeDifficulty={handleChangeDifficulty}
           onOpenCodex={() => setShowCodex(true)}
           onOpenManual={() => setShowManual(true)}
@@ -649,6 +721,7 @@ export const App: React.FC = () => {
           stage={stage}
           moveAnim={moveAnim}
           fieldPopups={fieldPopups}
+          shortcutsDisabled={hasOpenModal}
           onSelectUnit={handleSelectUnit}
           onSetSubMode={handleSetSubMode}
           onSetPendingTarget={handleSetPendingTarget}
@@ -664,8 +737,12 @@ export const App: React.FC = () => {
           onOpenRoster={() => setShowRoster(true)}
           onOpenCodex={() => setShowCodex(true)}
           onOpenManual={() => setShowManual(true)}
-          onSaveManual={handleSaveManual}
+          onOpenSaveManager={() => {
+            setSaveSlots(loadSaveSlots());
+            setShowSaves(true);
+          }}
           onToggleSound={handleToggleSound}
+          onCycleVolume={handleCycleVolume}
           onToggleAura={handleToggleAura}
           onToggleThreat={handleToggleThreat}
           onToggleSkipCutscene={handleToggleSkipCutscene}
@@ -693,14 +770,30 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* 스테이지 클리어 화면 (전술 등급 스탬프 포함) */}
+      {/* 스테이지 클리어 화면 (OVA 전장 히어로 배너 + 전술 등급 리포트) */}
       {state.screen === 'stage_clear' && (
         <div className="modal-backdrop">
           <div className="ending-panel adf-panel">
-            <div className="title-eyebrow">STAGE CLEAR · 작전 승리</div>
-            <h2 className="sheet-title" style={{ fontSize: '1.38rem' }}>
-              {stage.chapterLabel} 〈{stage.title}〉 승리!
-            </h2>
+            <div
+              className="stage-hero-banner compact"
+              style={{
+                backgroundImage: `linear-gradient(180deg, rgba(10, 15, 24, 0.16) 0%, rgba(10, 15, 24, 0.9) 100%), url("${getStageSceneUrl(stage.id)}")`,
+                textAlign: 'left',
+              }}
+            >
+              <div className="stage-hero-top">
+                <span className="stage-hero-badge accent">STAGE CLEAR · 작전 승리</span>
+                <span className="stage-hero-badge">
+                  {state.settings.difficulty === 'classic' ? '원작 정통' : '전략가 표준'}
+                </span>
+              </div>
+              <div className="stage-hero-bottom">
+                <div className="stage-hero-loc">{stage.locationText}</div>
+                <h2 className="sheet-title" style={{ fontSize: '1.22rem', margin: 0 }}>
+                  {stage.chapterLabel} 〈{stage.title}〉 승리!
+                </h2>
+              </div>
+            </div>
 
             {state.lastClearGrade && (
               <div className="grade-banner">
@@ -720,14 +813,28 @@ export const App: React.FC = () => {
               </div>
             )}
 
-            <p style={{ margin: 0, color: 'var(--text-primary)', fontSize: '0.88rem' }}>
+            <p style={{ margin: 0, color: 'var(--text-primary)', fontSize: '0.86rem' }}>
               {state.resultMessage}
             </p>
-            <div style={{ fontSize: '0.8rem', color: 'var(--brass-bright)' }} className="tabular">
-              경과 턴: {state.turn}턴 (S기준 {stage.parTurns}턴) · 적 격멸:{' '}
-              {state.enemyKilledCount} · 아군 손실: {state.playerLostCount}
+            <div className="result-stat-grid tabular">
+              <div>
+                <small>경과 턴</small>
+                <b>
+                  {state.turn}턴 <span>(S기준 {stage.parTurns})</span>
+                </b>
+              </div>
+              <div>
+                <small>적 격멸</small>
+                <b>{state.enemyKilledCount} 대대</b>
+              </div>
+              <div>
+                <small>아군 손실</small>
+                <b style={{ color: state.playerLostCount === 0 ? '#7fe8b7' : '#ff9c9c' }}>
+                  {state.playerLostCount} 대대
+                </b>
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8 }}>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 4 }}>
               <button
                 className="adf-btn"
                 onClick={() => setState((prev) => ({ ...prev, screen: 'campaign_map' }))}
@@ -748,26 +855,51 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* 패배 화면 */}
+      {/* 패배 화면 (OVA 전장 배너 + 재도전 / 자동저장 복구) */}
       {state.screen === 'game_over' && (
         <div className="modal-backdrop">
           <div className="ending-panel adf-panel">
-            <div className="title-eyebrow" style={{ color: '#ff8a8a' }}>
-              MISSION FAILED · 작전 실패
+            <div
+              className="stage-hero-banner compact"
+              style={{
+                backgroundImage: `linear-gradient(180deg, rgba(36, 10, 14, 0.35) 0%, rgba(14, 10, 14, 0.92) 100%), url("${getStageSceneUrl(stage.id)}")`,
+                textAlign: 'left',
+                borderColor: '#b5343c',
+              }}
+            >
+              <div className="stage-hero-top">
+                <span className="stage-hero-badge" style={{ borderColor: '#d9666e', color: '#ffadb2' }}>
+                  MISSION FAILED · 작전 실패
+                </span>
+                <span className="stage-hero-badge tabular">제{state.turn}턴</span>
+              </div>
+              <div className="stage-hero-bottom">
+                <div className="stage-hero-loc">{stage.locationText}</div>
+                <h2 className="sheet-title" style={{ fontSize: '1.2rem', color: '#ff9c9c', margin: 0 }}>
+                  {stage.chapterLabel} 〈{stage.title}〉 패배
+                </h2>
+              </div>
             </div>
-            <h2 className="sheet-title" style={{ fontSize: '1.35rem', color: '#ff9c9c' }}>
-              {stage.chapterLabel} 〈{stage.title}〉 패배
-            </h2>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
               {state.resultMessage}
             </p>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 4 }}>
               <button
                 className="adf-btn"
                 onClick={() => setState((prev) => ({ ...prev, screen: 'campaign_map' }))}
               >
                 전략 지도
               </button>
+              {saveSlots['autosave'] && saveSlots['autosave'].stageId === stage.id && (
+                <button
+                  className="adf-btn"
+                  style={{ borderColor: 'var(--brass-mid)' }}
+                  onClick={() => handleLoadSlot(saveSlots['autosave'])}
+                >
+                  ↺ 직전 턴 복구 ({saveSlots['autosave'].turn}턴)
+                </button>
+              )}
               <button
                 id="btn-retry-stage"
                 className="adf-btn adf-btn-primary"
@@ -783,21 +915,35 @@ export const App: React.FC = () => {
                   )
                 }
               >
-                ↺ 이 스테이지 재도전
+                ↺ 처음부터 재도전
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* 5장 최종 완결 에필로그 엔딩 */}
+      {/* 5장 최종 완결 에필로그 엔딩 (알파인 성채 키비주얼 + 5장 성적표) */}
       {state.screen === 'campaign_ending' && (
         <div className="modal-backdrop">
           <div className="ending-panel adf-panel">
-            <div className="title-eyebrow">EPILOGUE · 월명력 217년 겨울</div>
-            <h2 className="sheet-title" style={{ fontSize: '1.42rem' }}>
-              철의 요람, 북방의 맹주
-            </h2>
+            <div
+              className="stage-hero-banner"
+              style={{
+                backgroundImage: `linear-gradient(180deg, rgba(10, 15, 24, 0.14) 0%, rgba(10, 15, 24, 0.9) 100%), url("${TITLE_BG_URL}")`,
+                textAlign: 'left',
+              }}
+            >
+              <div className="stage-hero-top">
+                <span className="stage-hero-badge accent">EPILOGUE · 월명력 217년 겨울</span>
+                <span className="stage-hero-badge">전 5장 완전 정복</span>
+              </div>
+              <div className="stage-hero-bottom">
+                <div className="stage-hero-loc">쿼다 왕국 완전 자주 독립 기념</div>
+                <h2 className="sheet-title" style={{ fontSize: '1.3rem', margin: 0 }}>
+                  철의 요람, 북방의 맹주
+                </h2>
+              </div>
+            </div>
 
             <div className="grade-banner">
               <div
@@ -805,19 +951,21 @@ export const App: React.FC = () => {
               >
                 {overallCampaignGrade}
               </div>
-              <div style={{ textAlign: 'left' }}>
+              <div style={{ textAlign: 'left', flex: 1 }}>
                 <div style={{ fontSize: '0.8rem', color: 'var(--brass-bright)', fontWeight: 700 }}>
                   북방 전역 종합 평가 · {overallCampaignGrade}등급
                 </div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                  {CAMPAIGN_STAGES.map(
-                    (s) => `${s.id}장:${state.stageGrades[s.id] ?? '-'}`
-                  ).join(' · ')}
+                <div className="ending-grade-pills tabular">
+                  {CAMPAIGN_STAGES.map((s) => (
+                    <span key={s.id} className="ending-grade-pill">
+                      {s.id}장 <b>{state.stageGrades[s.id] ?? '-'}</b>
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
 
-            <div className="title-cast-strip" style={{ margin: '4px auto' }}>
+            <div className="title-cast-strip" style={{ margin: '2px auto' }}>
               {['cassis', 'esk', 'ryudas', 'kariut', 'risina', 'radus'].map((id) => (
                 <div key={id} className="title-cast-card">
                   <img src={getPortraitUrl(id)} alt={id} />
@@ -827,8 +975,8 @@ export const App: React.FC = () => {
             <p
               style={{
                 margin: 0,
-                fontSize: '0.85rem',
-                lineHeight: 1.72,
+                fontSize: '0.84rem',
+                lineHeight: 1.7,
                 color: 'var(--text-primary)',
                 textAlign: 'left',
               }}
@@ -904,7 +1052,7 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* 원작 5색 2×3 행렬 부대 정보 모달 */}
+      {/* 원작 5색 2×3 행렬 + 3D 미니어처 부대 정보 모달 */}
       {infoUnit && (
         <UnitInfoSheet
           unit={state.units.find((u) => u.id === infoUnit.id) ?? infoUnit}
@@ -942,6 +1090,18 @@ export const App: React.FC = () => {
         />
       )}
 
+      {/* 다중 작전 저장 슬롯 관리 모달 */}
+      {showSaves && (
+        <SaveSlotModal
+          mode={state.screen === 'battle' ? 'battle' : 'title'}
+          slots={saveSlots}
+          onSaveToSlot={state.screen === 'battle' ? handleSaveToSlot : undefined}
+          onLoadSlot={handleLoadSlot}
+          onDeleteSlot={handleDeleteSlot}
+          onClose={() => setShowSaves(false)}
+        />
+      )}
+
       {/* 아대륙 훠리스 군사 연감 & 인물 도감 모달 */}
       {showCodex && <CodexModal onClose={() => setShowCodex(false)} />}
 
@@ -950,5 +1110,3 @@ export const App: React.FC = () => {
     </>
   );
 };
-
-export default App;
