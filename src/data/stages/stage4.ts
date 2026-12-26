@@ -3,8 +3,7 @@ import { createBattalion, line, parseTerrainGrid } from './helpers';
 
 /**
  * 제4장: 흑염의 진상
- * - 선왕 시시스 암살 음모의 배후 '발더스 카인' 추격·섬멸전
- * - 시시스가 거둔 세 고아(류더스·카리우트·리시너) + 라듀스 + 게르다의 복수전!
+ * - 선왕 시시스 8세와 세 고아(류더스·카리우트·리시너)의 과거 회상 및 암살 원흉 '발더스 카인'·내통자 '바르가스 대령' 심판전!
  */
 const MAP_ROWS = [
   'WWFF....WWWWW.FF',
@@ -37,9 +36,16 @@ export const STAGE_4: StageDefinition = {
   height: 13,
   grid: parseTerrainGrid(MAP_ROWS),
   briefingSummary:
-    '설원 병참기지에서 확보한 암호 문서와 게르다의 추적으로, 선왕 시시스 쿼다 폭사 사건의 진짜 배후가 코넬 제국 특무마도단장 발더스 카인임이 밝혀졌다. 안개 낀 동부 황지 유적에 포진한 다수의 마도병과 철갑 호위대를 뚫고, 흑막 발더스 카인의 직영 마도대대를 격멸하라.',
+    '설원 병참기지에서 확보한 암호 문서와 게르다의 추적으로, 선왕 시시스 쿼다 폭사 사건의 진짜 배후가 코넬 제국 특무마도단장 발더스 카인과 구군부 포러스파 잔당 바르가스 대령임이 밝혀졌다. 안개 낀 동부 황지 유적에 포진한 다수의 마도병과 철갑 호위대를 뚫고, 암살의 원흉 발더스 카인의 직영 마도대대를 격멸하라.',
   tacticalHint:
-    '① 적 마도병 3개 부대가 6칸 마름모 사거리로 중앙 통로를 노립니다. [위협범위] 버튼을 켜 사거리를 파악하고 [산개 대열]로 피해를 최소화하세요.\n② 카리우트 제3사단 기병대와 리시너 용기병으로 좌우 측면을 돌파해 충전 중인 적 마도병을 먼저 각개격파하세요.\n③ 보스 발더스 카인은 정예 호위 마도사(240명)를 거느려 일격에 쓰러지지 않습니다. 사기를 깎은 뒤 종렬 돌격이나 척탄으로 마무리하세요.',
+    '① 적 마도병 3개 부대가 6칸 마름모 사거리로 중앙 통로를 노립니다. 상단 [위협] 버튼으로 사거리를 파악하고 [산개 대열]로 피해를 최소화하세요.\n② 카리우트 제3사단 기병대와 리시너 용기병으로 좌우 측면을 돌파해 충전 중인 적 마도병을 먼저 각개격파하세요.\n③ 보스 발더스 카인은 정예 호위 마도사(240명)를 거느려 일격에 쓰러지지 않습니다. 사기를 깎은 뒤 종렬 돌격이나 척탄으로 마무리하세요.',
+  tacticalFeat: {
+    id: 's4_feat',
+    title: '암살 공범 완전 숙청',
+    description: '구군부 내통자 바르가스 대대와 특무마도 포격대 2개 분대, 발더스 본대를 모두 격멸',
+    type: 'kill_all_targets',
+    targetUnitIds: ['s4_c_inf1', 's4_c_mage1', 's4_c_mage2', 's4_c_baldus'],
+  },
   victory: {
     type: 'kill_targets',
     description: '코넬 특무마도단장 발더스 카인 직영대대 격멸',
@@ -178,7 +184,7 @@ export const STAGE_4: StageDefinition = {
       troops: 30,
     }),
 
-    // === 코넬 특무마도단 (발더스 카인) ===
+    // === 코넬 특무마도단 (발더스 카인) & 포러스파 망명 배신자 (바르가스) ===
     createBattalion({
       id: 's4_c_baldus',
       name: '발더스 특무마도 직영대',
@@ -289,9 +295,8 @@ export const STAGE_4: StageDefinition = {
     }),
     createBattalion({
       id: 's4_c_inf1',
-      name: '구군부 배신자 보병대대',
-      commanderId: 'officer_cornell',
-      commanderName: '포러스파 잔당 대령',
+      name: '구군부 포러스파 배신대대',
+      commanderId: 'vargas',
       faction: 'cornell',
       divisionId: 'c_spec',
       divisionName: '코넬 특무마도단',
@@ -341,13 +346,33 @@ export const STAGE_4: StageDefinition = {
   ],
   openingDialogue: [
     line(
-      'baldus',
-      '미치광이 왕이 길바닥에서 주워 키운 고아들이 여기까지 냄새를 맡고 찾아왔군. …그래, 지난해 병기공장을 흑염으로 불태워 시시스 쿼다를 지워버린 건 바로 나다.',
-      { scene: 'ruins', side: 'right', emphasis: 'dramatic' }
+      'sisis',
+      '…류더스, 카리우트, 리시너. 귀족 놈들은 혈통도 없는 전장의 고아들에게 사단기와 신형 화룡을 맡긴 나를 미치광이라 부른다. 허나 낡은 가문 따위가 아니라, 같은 진흙탕을 구르며 살아남은 너희 셋이야말로 내 자랑이자 쿼다의 미래다.',
+      { scene: 'palace', side: 'left', emphasis: 'memory' }
     ),
     line(
       'ryudas',
-      '이 비열한 놈…! 전장에서 정정당당히 칼을 맞대지도 못할 놈이, 내통자들과 손잡고 선왕 폐하를 그런 더러운 수작으로…! 내가 네 숨통을 직접 끊어 폐하의 영전에 바치겠다!',
+      '폐하, 저희 셋의 목숨은 그날 폐하께서 거두어 주신 날부터 이미 쿼다의 것입니다! 누가 뭐래도 폐하의 뜻은 저희가 끝까지 지켜 보이겠습니다!',
+      { scene: 'palace', side: 'right', emphasis: 'memory' }
+    ),
+    line(
+      'sisis',
+      '하하, 든든하구나. 혹여 내가 그날을 보지 못하고 먼저 눈을 감더라도… 어린 카시스를 잘 부탁한다. 누구도 홀로 죽게 두지 마라.',
+      { scene: 'palace', side: 'left', emphasis: 'memory' }
+    ),
+    line(
+      'baldus',
+      '미치광이 왕이 길바닥에서 주워 키운 고아들이 안개를 뚫고 여기까지 냄새를 맡아 찾아왔군. …그래, 지난해 병기공장을 흑염으로 불태워 시시스 쿼다를 지워버린 건 바로 나다.',
+      { scene: 'ruins', side: 'right', emphasis: 'dramatic' }
+    ),
+    line(
+      'vargas',
+      '흥, 시시스 따위는 자업자득이었다! 천한 길거리 고아들과 외국 용병들에게 사단장 자리를 퍼주며 우리 귀족 군부의 전통을 짓밟은 대가지! 포러스 장군님의 숙원을 이루기 위해 내가 친히 병기창 뒷문을 열어 드렸다!',
+      { scene: 'ruins', side: 'right' }
+    ),
+    line(
+      'ryudas',
+      '바르가스 대령… 역시 네놈이었구나!! 조국의 국왕을 적국 마도사에게 팔아넘기고도 군인이라 자처하느냐! 너도, 저 발더스 카인도 오늘 단 한 놈도 살아서 이 유적을 나가지 못한다!',
       { scene: 'ruins', side: 'left', emphasis: 'dramatic' }
     ),
     line(
@@ -357,22 +382,22 @@ export const STAGE_4: StageDefinition = {
     ),
     line(
       'kariut',
-      '…역사의 순리라니, 오만하기 짝이 없군요. 우리가 살아온 20년의 세월과 시시스 폐하의 가르침을, 제국의 계산기 따위로 재단하지 마십시오.',
+      '…역사의 순리라니, 오만하기 짝이 없군요. 우리가 살아온 세월과 시시스 폐하의 가르침을 제국의 계산기 따위로 재단하지 마십시오.',
       { scene: 'ruins', side: 'left' }
     ),
     line(
       'risina',
-      '류더스, 카리우트—어린 시절 폐하 앞에서 맹세했던 말을 기억하십니까? “누구도 홀로 죽게 두지 않는다.” 오늘 셋이 함께, 폐하의 원한을 이 유적에 묻고 돌아갑시다.',
+      '류더스, 카리우트—어린 시절 폐하 앞에서 함께 다짐했던 맹세대로입니다. 오늘 셋이 나란히, 폐하의 원한을 이 유적에 묻고 돌아갑시다.',
       { scene: 'ruins', side: 'left' }
     ),
     line(
       'radus',
-      '어이, 세 고아끼리만 분위기 잡지 말라고! 근위대장인 내 검도 몫을 챙겨야지. 설형 대열로 중앙 철갑대부터 뚫어 버리마!',
+      '어이, 세 고아끼리만 분위기 잡지 말라고! 선왕 폐하를 지키지 못한 건 근위대장인 내 평생의 한이기도 하니까. 설형 대열로 중앙 배신자 놈들부터 꿰뚫어 버리마!',
       { scene: 'ruins', side: 'left' }
     ),
     line(
       'gerda',
-      '유적 좌우에 코넬 특무마도병들이 포진해 있습니다. 중앙 통로에서 정면으로 포격을 맞으면 전멸입니다. 반드시 [산개 대열]과 측면 기병 침투로 마도병을 먼저 제거한 뒤 발더스를 포위하세요!',
+      '유적 좌우 고지에 코넬 특무마도병들이 포진해 있습니다. 좁은 중앙 통로에서 밀집한 채 포격을 맞으면 치명적입니다. 대열을 넓게 산개해 마법 충격을 줄이고, 측면 기병대로 마도병들의 숨통을 먼저 끊은 뒤 발더스를 포위하세요!',
       { scene: 'ruins', side: 'left', emphasis: 'dramatic' }
     ),
   ],
@@ -383,12 +408,30 @@ export const STAGE_4: StageDefinition = {
       lines: [
         line(
           'baldus',
-          '호오… 마도 화망을 산개와 기동으로 흘려내며 여기까지 파고들다니. 시시스의 군제개혁이 헛된 소문은 아니었군. 특무 철갑호위대, 유적 앞을 봉쇄하라!',
+          '호오… 마도 화망을 산개 기동으로 흘려내며 여기까지 파고들다니. 시시스의 군제개혁이 헛된 소문은 아니었군. 특무 철갑호위대, 유적 내성 앞을 봉쇄하라!',
           { scene: 'ruins', side: 'right' }
         ),
         line(
           'gerda',
-          '발더스 본대의 마력이 요동치고 있습니다! 측면에서 용기병 척탄이나 보병 일제사격으로 사기를 먼저 흔들어 놓으세요!',
+          '발더스 본대의 흑염 마력이 요동치고 있습니다! 측면에서 용기병 척탄이나 보병 일제사격으로 호위 마도사들의 사기를 먼저 무너뜨리세요!',
+          { scene: 'ruins', side: 'left' }
+        ),
+      ],
+    },
+  ],
+  unitDefeatEvents: [
+    {
+      id: 's4_defeat_vargas',
+      targetUnitId: 's4_c_inf1',
+      lines: [
+        line(
+          'vargas',
+          '크아악…! 이럴 리가 없다… 발더스 님, 구원해 주십시오! …으윽, 네놈들이 날 베어도 소용없다… 이미 북방 고갯길로 아르카스 원수의 코넬 본대가 넘어오고 있단 말이다…!',
+          { scene: 'ruins', side: 'right', emphasis: 'dramatic' }
+        ),
+        line(
+          'kariut',
+          '배신자의 말로는 거기까지입니다, 바르가스. 이제 남은 것은 원흉 발더스 카인 하나뿐이군요!',
           { scene: 'ruins', side: 'left' }
         ),
       ],
@@ -402,12 +445,12 @@ export const STAGE_4: StageDefinition = {
     ),
     line(
       'ryudas',
-      '…선왕 폐하, 이제 편히 쉬십시오. 원수는 갚았습니다.',
+      '…선왕 폐하, 이제 편히 쉬십시오. 내통자들과 암살자의 숨통을 끊어 원수는 깨끗이 갚았습니다.',
       { scene: 'ruins', side: 'left' }
     ),
     line(
       'kariut',
-      '하지만 발더스의 마지막 말이 사실이라면… 라울과 코넬 본대가 동시에 콰이러스 남동부 평원으로 쏟아져 내려온다는 뜻입니다.',
+      '하지만 발더스와 바르가스의 마지막 말이 사실이라면… 라울과 코넬 본대가 동시에 콰이러스 남동부 평원으로 쏟아져 내려온다는 뜻입니다.',
       { scene: 'ruins', side: 'left' }
     ),
     line(
@@ -417,7 +460,7 @@ export const STAGE_4: StageDefinition = {
     ),
     line(
       'esk',
-      '아니, 재상. 지금이야말로 천년에 한 번 올까 말까 한 기회다. 라울과 코넬은 서로를 가장 두려워한다. 두 대국이 한 평원에서 눈치를 보며 진격할 때, 우리가 양쪽의 사령 대대를 동시에 꺾어 보이면 어떻게 될까?',
+      '아니, 재상. 지금이야말로 천년에 한 번 올까 말까 한 기회다. 라울과 코넬은 서로를 가장 두려워한다. 두 대국이 한 평원에서 눈치를 보며 진격할 때, 우리가 양쪽의 총사령 대대를 동시에 꺾어 보이면 어떻게 될까?',
       { scene: 'palace', side: 'left', emphasis: 'dramatic' }
     ),
     line(
@@ -445,6 +488,40 @@ export const STAGE_4: StageDefinition = {
   ],
   reinforcements: [],
   specialEncounters: [
+    {
+      id: 's4_ryudas_vargas',
+      commanderA: 'ryudas',
+      commanderB: 'vargas',
+      lines: [
+        line(
+          'vargas',
+          '천한 고아 놈이 사단장 견장을 달고 내 앞에 서다니! 구군부의 이름으로 네놈 버릇을 고쳐 놓겠다!',
+          { scene: 'ruins', side: 'right' }
+        ),
+        line(
+          'ryudas',
+          '코넬 군복으로 갈아입은 매국노가 무슨 얼어 죽을 군부 타령이냐! 시시스 폐하께 받은 이 검으로 심판해 주마!',
+          { scene: 'ruins', side: 'left' }
+        ),
+      ],
+    },
+    {
+      id: 's4_kariut_vargas',
+      commanderA: 'kariut',
+      commanderB: 'vargas',
+      lines: [
+        line(
+          'kariut',
+          '바르가스 대령, 웨그너 가문 역시 옛 귀족이지만 당신처럼 사리사욕으로 조국과 국왕을 팔아넘기지는 않았습니다!',
+          { scene: 'ruins', side: 'left' }
+        ),
+        line(
+          'vargas',
+          '닥쳐라, 시시스에게 빌붙은 계집! 코넬 제국이 이 땅을 평정하면 구군부야말로 다시 권력을 쥘 것이다!',
+          { scene: 'ruins', side: 'right' }
+        ),
+      ],
+    },
     {
       id: 's4_ryudas_baldus',
       commanderA: 'ryudas',
@@ -508,7 +585,7 @@ export const STAGE_4: StageDefinition = {
         ),
         line(
           'baldus',
-          '고작 11명뿐인 변방 마도사가 제국 특무단에 감히 도전하겠다고? 재미있군!',
+          '고작 소수 정예뿐인 변방 마도사가 제국 특무단에 감히 도전하겠다고? 재미있군!',
           { scene: 'ruins', side: 'right' }
         ),
       ],

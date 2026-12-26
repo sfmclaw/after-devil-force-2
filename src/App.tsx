@@ -13,7 +13,7 @@ import { TacticsManualModal } from './components/TacticsManualModal';
 import { TitleScreen } from './components/TitleScreen';
 import { UnitInfoSheet } from './components/UnitInfoSheet';
 import { UnitRosterModal } from './components/UnitRosterModal';
-import { getPortraitUrl } from './data/characters';
+import { CHARACTERS, getPortraitUrl } from './data/characters';
 import { TITLE_BG_URL } from './data/portraitAssets';
 import { CAMPAIGN_STAGES, getStageById } from './data/stages';
 import {
@@ -62,6 +62,29 @@ const GRADE_DESC: Record<StageGrade, string> = {
   B: '치열한 격전 돌파 · 작전 목표 달성',
   C: '결사 항전 승리 · 큰 희생 끝에 거둔 승전',
 };
+
+const DIFF_CLEAR_LABEL: Record<DifficultyMode, string> = {
+  strategist: '전략가 표준',
+  classic: '원작 정통',
+  mad_king: '🔥 미치광이 왕 (극한)',
+};
+
+const EPILOGUE_HERO_IDS = [
+  'cassis',
+  'esk',
+  'partia',
+  'edius',
+  'ryudas',
+  'kariut',
+  'risina',
+  'radus',
+  'krebs',
+  'gerda',
+  'lirina',
+  'neyuf',
+  'sible',
+  'arkas',
+] as const;
 
 export const App: React.FC = () => {
   const [assetsReady, setAssetsReady] = useState(false);
@@ -310,7 +333,8 @@ export const App: React.FC = () => {
         prev.settings,
         prev.clearedStages,
         false,
-        prev.stageGrades
+        prev.stageGrades,
+        prev.stageFeats
       )
     );
   }, []);
@@ -676,6 +700,7 @@ export const App: React.FC = () => {
         <TitleScreen
           clearedStages={state.clearedStages}
           stageGrades={state.stageGrades}
+          stageFeats={state.stageFeats}
           saveSlots={saveSlots}
           difficulty={state.settings.difficulty}
           soundEnabled={state.settings.soundEnabled}
@@ -702,6 +727,7 @@ export const App: React.FC = () => {
         <CampaignMapScreen
           clearedStages={state.clearedStages}
           stageGrades={state.stageGrades}
+          stageFeats={state.stageFeats}
           difficulty={state.settings.difficulty}
           onChangeDifficulty={handleChangeDifficulty}
           onStartStage={handleStartStage}
@@ -770,7 +796,7 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* 스테이지 클리어 화면 (OVA 전장 히어로 배너 + 전술 등급 리포트) */}
+      {/* 스테이지 클리어 화면 (OVA 전장 히어로 배너 + 전술 등급·특무 리포트) */}
       {state.screen === 'stage_clear' && (
         <div className="modal-backdrop">
           <div className="ending-panel adf-panel">
@@ -783,8 +809,12 @@ export const App: React.FC = () => {
             >
               <div className="stage-hero-top">
                 <span className="stage-hero-badge accent">STAGE CLEAR · 작전 승리</span>
-                <span className="stage-hero-badge">
-                  {state.settings.difficulty === 'classic' ? '원작 정통' : '전략가 표준'}
+                <span
+                  className={`stage-hero-badge ${
+                    state.settings.difficulty === 'mad_king' ? 'mad-king-badge' : ''
+                  }`}
+                >
+                  {DIFF_CLEAR_LABEL[state.settings.difficulty]}
                 </span>
               </div>
               <div className="stage-hero-bottom">
@@ -810,6 +840,18 @@ export const App: React.FC = () => {
                     {GRADE_DESC[state.lastClearGrade]}
                   </div>
                 </div>
+              </div>
+            )}
+
+            {stage.tacticalFeat && (
+              <div
+                className={`feat-banner-box ${state.lastFeatAchieved ? 'achieved' : ''}`}
+              >
+                <div className="feat-banner-head">
+                  <strong>✦ 보조 전술 특무: {stage.tacticalFeat.title}</strong>
+                  <span>{state.lastFeatAchieved ? '달성!' : '미달성'}</span>
+                </div>
+                <div className="feat-banner-desc">{stage.tacticalFeat.description}</div>
               </div>
             )}
 
@@ -910,7 +952,8 @@ export const App: React.FC = () => {
                       prev.settings,
                       prev.clearedStages,
                       true,
-                      prev.stageGrades
+                      prev.stageGrades,
+                      prev.stageFeats
                     )
                   )
                 }
@@ -922,7 +965,7 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* 5장 최종 완결 에필로그 엔딩 (알파인 성채 키비주얼 + 5장 성적표) */}
+      {/* 5장 최종 완결 에필로그 엔딩 (알파인 성채 키비주얼 + 5장 성적표 + 전후 인물 후일담 화첩) */}
       {state.screen === 'campaign_ending' && (
         <div className="modal-backdrop">
           <div className="ending-panel adf-panel">
@@ -935,7 +978,13 @@ export const App: React.FC = () => {
             >
               <div className="stage-hero-top">
                 <span className="stage-hero-badge accent">EPILOGUE · 월명력 217년 겨울</span>
-                <span className="stage-hero-badge">전 5장 완전 정복</span>
+                <span
+                  className={`stage-hero-badge ${
+                    state.settings.difficulty === 'mad_king' ? 'mad-king-badge' : ''
+                  }`}
+                >
+                  전 5장 정복 · {DIFF_CLEAR_LABEL[state.settings.difficulty]}
+                </span>
               </div>
               <div className="stage-hero-bottom">
                 <div className="stage-hero-loc">쿼다 왕국 완전 자주 독립 기념</div>
@@ -959,39 +1008,56 @@ export const App: React.FC = () => {
                   {CAMPAIGN_STAGES.map((s) => (
                     <span key={s.id} className="ending-grade-pill">
                       {s.id}장 <b>{state.stageGrades[s.id] ?? '-'}</b>
+                      {state.stageFeats?.[s.id] ? '✦' : ''}
                     </span>
                   ))}
                 </div>
               </div>
             </div>
 
-            <div className="title-cast-strip" style={{ margin: '2px auto' }}>
-              {['cassis', 'esk', 'ryudas', 'kariut', 'risina', 'radus'].map((id) => (
-                <div key={id} className="title-cast-card">
-                  <img src={getPortraitUrl(id)} alt={id} />
-                </div>
-              ))}
-            </div>
             <p
               style={{
                 margin: 0,
-                fontSize: '0.84rem',
-                lineHeight: 1.7,
+                fontSize: '0.82rem',
+                lineHeight: 1.66,
                 color: 'var(--text-primary)',
                 textAlign: 'left',
               }}
             >
               아크로디아 관문 대평원에서 라울 연합왕국과 코넬 제국 양대 강대국의 원정
               총사령부를 동시에 격파한 쿼다 왕국은 마침내 수백 년간 이어진 불평등 조약을
-              폐기하고, 아대륙 훠리스의 당당한 완전 자주 독립국으로 인정받았다.
-              <br />
-              <br />
-              선왕 시시스 쿼다의 암살 진상과 제국 마도 음모가 백일하에 드러난 뒤, 젊은
-              국왕 카시스 9세와 희대의 참모 에스크 건블레이드, 그리고 시시스의 뜻을 이은
-              젊은 사단장들은 새벽빛이 드리운 콰이러스 성벽 위에 나란히 섰다. 훗날
+              폐기하고, 아대륙 훠리스의 당당한 완전 자주 독립국으로 인정받았다. 훗날
               역사가들은 이날을 “미치광이 왕의 후계자가 북방의 철의 요람을 완성한 날”로
               기록했다.
             </p>
+
+            {/* 전후 주요 인물 14인 후일담 화첩 */}
+            <div className="epilogue-chronicle-section">
+              <div className="epilogue-chronicle-title">
+                📜 월명력 218년 · 훠리스 전후 인물 후일담 화첩
+              </div>
+              <div className="epilogue-chronicle-grid">
+                {EPILOGUE_HERO_IDS.map((heroId) => {
+                  const ch = CHARACTERS[heroId];
+                  if (!ch || !ch.epilogue) return null;
+                  return (
+                    <div key={heroId} className="epilogue-char-card">
+                      <div className="epilogue-char-face">
+                        <img src={getPortraitUrl(heroId)} alt={ch.name} />
+                      </div>
+                      <div className="epilogue-char-body">
+                        <div className="epilogue-char-head">
+                          <strong>{ch.name}</strong>
+                          <small>{ch.title}</small>
+                        </div>
+                        <p>{ch.epilogue}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
               <button
                 className="adf-btn"

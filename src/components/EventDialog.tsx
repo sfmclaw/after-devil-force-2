@@ -69,16 +69,23 @@ export const EventDialog: React.FC<EventDialogProps> = ({
     return () => window.clearTimeout(timer);
   }, [autoPlay, current, showBacklog, visibleChars, index, lines.length]);
 
-  // 현재 인덱스까지 등장한 좌/우 화자 및 현재 배경 계산
+  // 현재 인덱스까지 등장한 좌/우 화자 및 현재 배경 계산 (회상 진입/종료 시 반대편 슬롯 정리)
   const stageVisuals = useMemo(() => {
     let leftLine: DialogueLine | null = null;
     let rightLine: DialogueLine | null = null;
     let scene: EventSceneId = defaultScene;
+    let prevWasMemory = false;
 
     const limit = Math.min(index, lines.length - 1);
     for (let i = 0; i <= limit; i++) {
       const ln = lines[i];
       if (!ln) continue;
+      const lnMemory = ln.emphasis === 'memory';
+      if (lnMemory !== prevWasMemory) {
+        leftLine = null;
+        rightLine = null;
+        prevWasMemory = lnMemory;
+      }
       if (ln.scene) scene = ln.scene;
       const side = resolveLineSide(ln);
       if (side === 'left') leftLine = ln;
@@ -93,6 +100,7 @@ export const EventDialog: React.FC<EventDialogProps> = ({
   const isTyping = visibleChars < current.text.length;
   const activeSide = resolveLineSide(current);
   const isDramatic = current.emphasis === 'dramatic';
+  const isMemory = current.emphasis === 'memory';
   const sceneUrl = SCENE_URLS[stageVisuals.scene];
 
   const handleAdvance = () => {
@@ -135,7 +143,9 @@ export const EventDialog: React.FC<EventDialogProps> = ({
 
   return (
     <div
-      className="modal-backdrop dialogue-stage-backdrop"
+      className={`modal-backdrop dialogue-stage-backdrop ${
+        isMemory ? 'memory-mode' : ''
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label="이벤트 회화"
@@ -143,11 +153,14 @@ export const EventDialog: React.FC<EventDialogProps> = ({
     >
       {/* 전장·왕궁 배경 일러스트 */}
       <div
-        className="dialogue-scene-bg"
+        className={`dialogue-scene-bg ${isMemory ? 'memory-bg' : ''}`}
         style={{ backgroundImage: `url("${sceneUrl}")` }}
         aria-hidden="true"
       />
-      <div className="dialogue-scene-vignette" aria-hidden="true" />
+      <div
+        className={`dialogue-scene-vignette ${isMemory ? 'memory-vignette' : ''}`}
+        aria-hidden="true"
+      />
 
       <div
         className="dialogue-stage-container"
@@ -156,7 +169,13 @@ export const EventDialog: React.FC<EventDialogProps> = ({
           handleAdvance();
         }}
       >
-        {/* 2인 대면 초상화 스테이지 */}
+        {isMemory && (
+          <div className="dialogue-memory-ribbon">
+            📜 왕실 기억록 · 선왕 시시스 8세의 잔영
+          </div>
+        )}
+
+        {/* 2인 대면 1998 OVA 초상화 스테이지 */}
         <div className="dialogue-duel-stage">
           <div
             className={`duel-slot left ${
@@ -165,12 +184,16 @@ export const EventDialog: React.FC<EventDialogProps> = ({
                   ? 'active'
                   : 'dimmed'
                 : 'empty'
-            } ${activeSide === 'left' && isDramatic ? 'dramatic' : ''}`}
+            } ${activeSide === 'left' && isDramatic ? 'dramatic' : ''} ${
+              isMemory ? 'memory-slot' : ''
+            }`}
           >
             {stageVisuals.leftLine && (
               <>
                 <div
-                  className={`duel-portrait-frame faction-${stageVisuals.leftLine.faction}`}
+                  className={`duel-portrait-frame faction-${stageVisuals.leftLine.faction} ${
+                    isMemory ? 'memory-frame' : ''
+                  }`}
                 >
                   <img
                     src={getPortraitUrl(stageVisuals.leftLine.portraitId)}
@@ -178,7 +201,13 @@ export const EventDialog: React.FC<EventDialogProps> = ({
                   />
                 </div>
                 <div className="duel-nameplate">
-                  <span style={{ color: FACTION_NAME_COLOR[stageVisuals.leftLine.faction] }}>
+                  <span
+                    style={{
+                      color: isMemory
+                        ? '#f6dfa4'
+                        : FACTION_NAME_COLOR[stageVisuals.leftLine.faction],
+                    }}
+                  >
                     {stageVisuals.leftLine.speakerName}
                   </span>
                 </div>
@@ -193,12 +222,16 @@ export const EventDialog: React.FC<EventDialogProps> = ({
                   ? 'active'
                   : 'dimmed'
                 : 'empty'
-            } ${activeSide === 'right' && isDramatic ? 'dramatic' : ''}`}
+            } ${activeSide === 'right' && isDramatic ? 'dramatic' : ''} ${
+              isMemory ? 'memory-slot' : ''
+            }`}
           >
             {stageVisuals.rightLine && (
               <>
                 <div
-                  className={`duel-portrait-frame faction-${stageVisuals.rightLine.faction}`}
+                  className={`duel-portrait-frame faction-${stageVisuals.rightLine.faction} ${
+                    isMemory ? 'memory-frame' : ''
+                  }`}
                 >
                   <img
                     src={getPortraitUrl(stageVisuals.rightLine.portraitId)}
@@ -206,7 +239,13 @@ export const EventDialog: React.FC<EventDialogProps> = ({
                   />
                 </div>
                 <div className="duel-nameplate">
-                  <span style={{ color: FACTION_NAME_COLOR[stageVisuals.rightLine.faction] }}>
+                  <span
+                    style={{
+                      color: isMemory
+                        ? '#f6dfa4'
+                        : FACTION_NAME_COLOR[stageVisuals.rightLine.faction],
+                    }}
+                  >
                     {stageVisuals.rightLine.speakerName}
                   </span>
                 </div>
@@ -216,12 +255,20 @@ export const EventDialog: React.FC<EventDialogProps> = ({
         </div>
 
         {/* 하단 클래식 대사 프레임 */}
-        <div className={`dialogue-card adf-panel ${isDramatic ? 'dramatic-card' : ''}`}>
+        <div
+          className={`dialogue-card adf-panel ${
+            isDramatic ? 'dramatic-card' : ''
+          } ${isMemory ? 'memory-card' : ''}`}
+        >
           <div className="dialogue-speaker-bar">
             <div className="dialogue-speaker-ident">
               <span
                 className="dialogue-speaker-name"
-                style={{ color: FACTION_NAME_COLOR[current.faction] }}
+                style={{
+                  color: isMemory
+                    ? '#f6dfa4'
+                    : FACTION_NAME_COLOR[current.faction],
+                }}
               >
                 {current.speakerName}
               </span>
@@ -229,18 +276,33 @@ export const EventDialog: React.FC<EventDialogProps> = ({
                 <span className="dialogue-speaker-title">{current.title}</span>
               )}
             </div>
-            <span className={`dialogue-faction-tag faction-${current.faction}`}>
-              {FACTION_LABEL[current.faction]}
+            <span
+              className={`dialogue-faction-tag faction-${current.faction} ${
+                isMemory ? 'memory-tag' : ''
+              }`}
+            >
+              {isMemory ? '선왕 회상' : FACTION_LABEL[current.faction]}
             </span>
           </div>
 
-          <p className={`dialogue-text ${isDramatic ? 'dramatic-text' : ''}`}>
+          <p
+            className={`dialogue-text ${isDramatic ? 'dramatic-text' : ''} ${
+              isMemory ? 'memory-text' : ''
+            }`}
+          >
             {current.text.slice(0, visibleChars)}
             {!isTyping && <span className="dialogue-cursor">▼</span>}
           </p>
 
           <div className="dialogue-footer">
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }} className="tabular">
+            <span
+              style={{
+                fontSize: '0.72rem',
+                color: 'var(--text-muted)',
+                whiteSpace: 'nowrap',
+              }}
+              className="tabular"
+            >
               {index + 1}/{lines.length}
               {autoPlay ? ' · 자동' : ' · 탭'}
             </span>
@@ -325,10 +387,20 @@ export const EventDialog: React.FC<EventDialogProps> = ({
                   </div>
                   <div className="backlog-body">
                     <div className="backlog-speaker">
-                      <span style={{ color: FACTION_NAME_COLOR[ln.faction] }}>
+                      <span
+                        style={{
+                          color:
+                            ln.emphasis === 'memory'
+                              ? '#f6dfa4'
+                              : FACTION_NAME_COLOR[ln.faction],
+                        }}
+                      >
                         {ln.speakerName}
                       </span>
                       {ln.title && <small>{ln.title}</small>}
+                      {ln.emphasis === 'memory' && (
+                        <small style={{ color: '#e6c87a' }}>[회상]</small>
+                      )}
                     </div>
                     <p>{ln.text}</p>
                   </div>

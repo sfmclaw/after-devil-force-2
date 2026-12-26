@@ -3,8 +3,8 @@ import { createBattalion, line, parseTerrainGrid } from './helpers';
 
 /**
  * 제5장(최종장): 철의 요람, 북방의 맹주
- * - 라울 북방 총군단(네유프 위다이·시블·바이르·컨러트) vs 코넬 동부 원정 본대(아르카스 원수) vs 쿼다 전군
- * - 4턴 리시너 용기병·라듀스 근위대 극적 측면 증원 + 완전 자주 독립 에필로그!
+ * - 라울 북방 총군단(네유프 위다이·시블·바이르·컨러트·엔리) vs 코넬 동부 원정 본대(아르카스 원수) vs 쿼다 전군
+ * - 4턴 리시너 용기병·라듀스 근위대 극적 측면 증원 + 양대 총사령관 순차 격파 드라마 + 완전 자주 독립 에필로그!
  */
 const MAP_ROWS = [
   'SSSS..SSFFSS...SSS',
@@ -38,9 +38,16 @@ export const STAGE_5: StageDefinition = {
   height: 14,
   grid: parseTerrainGrid(MAP_ROWS),
   briefingSummary:
-    '서쪽 도로에서는 라울의 명장 네유프 위다이 총군단장과 바이르·컨러트가, 북쪽 설원에서는 코넬 제국 동부원정군 아르카스 원수가 동시에 쿼다 국경 대평원으로 진격해 왔다. 쿼다 왕국 전 사단이 총집결한 운명의 최종 결전. 제4턴에는 북서쪽 고갯길을 우회한 리시너 용기병대와 라듀스 근위대가 적의 배후에 출현한다. 두 대국의 총사령 대대를 모두 격파하거나 적 11개 대대를 분쇄해 쿼다의 완전 자주 독립을 쟁취하라!',
+    '서쪽 도로에서는 라울의 명장 네유프 위다이 총군단장과 바이르·컨러트·엔리가, 북쪽 설원에서는 코넬 제국 동부원정군 아르카스 원수가 동시에 쿼다 국경 대평원으로 진격해 왔다. 쿼다 왕국 전 사단이 총집결한 운명의 최종 결전. 제4턴에는 북서쪽 고갯길을 우회한 리시너 용기병대와 라듀스 근위대가 적의 배후에 출현한다. 두 대국의 총사령 대대를 모두 격파하거나 적 11개 대대를 분쇄해 쿼다의 완전 자주 독립을 쟁취하라!',
   tacticalHint:
     '① 북쪽 설원의 코넬군은 쿼다군보다 설원 이동이 느립니다. 카리우트 제3사단과 류더스 제1사단으로 설원 북측을 선제 제압하세요.\n② 서쪽 도로의 라울 총군단은 크랩스 제4사단 중보병과 카시스 제2사단, 게르다 마도단으로 숲과 도로를 끼고 요격 사격으로 맞이하세요.\n③ 제4턴 북서쪽에 등장하는 리시너(용기병)와 라듀스(근위대)로 적 마도병과 총사령 대대의 후방을 강타하면 전세를 단숨에 뒤집을 수 있습니다.',
+  tacticalFeat: {
+    id: 's5_feat',
+    title: '양대 제국 총사령관 동시 격파',
+    description: '라울 총사령 네유프 직영대와 코넬 원정사령 아르카스 직영대를 모두 직접 격파하여 승리',
+    type: 'kill_all_targets',
+    targetUnitIds: ['s5_r_neyuf', 's5_c_arkas'],
+  },
   victory: {
     type: 'kill_targets_or_count',
     description:
@@ -324,9 +331,8 @@ export const STAGE_5: StageDefinition = {
     }),
     createBattalion({
       id: 's5_r_mage',
-      name: '라울 마법사단 지원대',
-      commanderId: 'officer_raul',
-      commanderName: '엔리 나타르쥬',
+      name: '라울 마법사단 엔리 직영',
+      commanderId: 'enri',
       faction: 'raul',
       divisionId: 'r_main',
       divisionName: '라울 북방 총군단',
@@ -456,13 +462,18 @@ export const STAGE_5: StageDefinition = {
     ),
     line(
       'sible',
-      '네유프 군단장님, 코넬 원정군이 콰이러스의 관문을 장악하면 서방 전체가 위태롭습니다! 지금 즉시 전군을 도로로 투입해 쿼다 방위선을 돌파해야 합니다!',
+      '네유프 군단장님, 코넬 원정군이 콰이러스의 관문을 먼저 장악하면 서방 전체가 위태롭습니다! 조국 이에루나조차 지키지 못한 망국의 유민 에스크 따위가 짠 판을 지금 즉시 정면 돌파로 찢어 놓아야 합니다!',
       { scene: 'plains', side: 'right' }
     ),
     line(
       'arkas',
-      '라울의 명장 네유프 위다이인가… 발더스의 공작은 실패했지만, 결과적으로 훠리스의 관문을 제국 손에 쥘 기회가 왔군. 동부 원정 본대, 설원을 넘어 남하하라!',
+      '라울의 명장 네유프 위다이인가… 발더스의 불장난은 실패했지만, 결과적으로 훠리스의 관문을 제국 손에 쥘 기회가 왔군. 동부 원정 본대, 설원을 넘어 남하하라!',
       { scene: 'plains', side: 'right', emphasis: 'dramatic' }
+    ),
+    line(
+      'esk',
+      '흥, 시블 녀석… 아직도 사관학교 책상머리 셈법이군. 조국 이에루나가 두 대국의 아귀다툼 속에 갈가리 찢기는 걸 내 눈으로 보았기에, 나는 두 제국이 절대로 한 배를 탈 수 없다는 걸 누구보다 잘 안다.',
+      { scene: 'plains', side: 'left' }
     ),
     line(
       'cassis',
@@ -481,7 +492,7 @@ export const STAGE_5: StageDefinition = {
     ),
     line(
       'esk',
-      '기억해라, 전원. 두 제국을 전멸시킬 필요는 없다. 라울의 네유프 직영대와 코넬의 아르카스 원정 사령—저 두 깃발만 이 평원에 꺾어 놓으면, 두 대국은 서로를 경계하며 물러날 수밖에 없어! 제4턴까지 버티면 북서쪽 고갯길에서 리시너와 라듀스가 적의 옆구리를 찢어줄 거다. 자—아대륙 훠리스의 역사를 새로 쓰자!!',
+      '기억해라, 전원. 두 제국을 전멸시킬 필요는 없다. 라울의 네유프 직영대와 코넬의 아르카스 원정 사령—저 두 깃발만 이 평원에 꺾어 놓으면, 두 대국은 서로의 배후를 경계하며 물러날 수밖에 없어! 제4턴까지 버티면 북서쪽 고갯길에서 리시너와 라듀스가 적의 옆구리를 찢어줄 거다. 자—아대륙 훠리스의 역사를 새로 쓰자!!',
       { scene: 'plains', side: 'left', emphasis: 'dramatic' }
     ),
   ],
@@ -492,13 +503,37 @@ export const STAGE_5: StageDefinition = {
       lines: [
         line(
           'neyuf',
-          '북쪽 코넬 원정군도 쿼다군의 맹공에 흔들리고 있군… 에스크 건블레이드, 처음부터 우리 양국을 이 대평원에 묶어두고 각개격파할 셈이었나!',
+          '북쪽 코넬 원정군도 쿼다군의 맹공에 흔들리고 있군… 에스크 건블레이드, 처음부터 우리 양국을 이 대평원에 불러모아 서로 발목을 잡게 할 셈이었나!',
           { scene: 'plains', side: 'right' }
         ),
         line(
           'esk',
-          '지금이야, 카시스! 두 제국의 전열이 모두 흐트러졌다. 남은 화력을 총사령 대대에 집중해 종지부를 찍어라!',
+          '지금이야, 카시스! 두 제국의 전열이 모두 흐트러졌다. 남은 화력을 양국 총사령 대대에 집중해 종지부를 찍어라!',
           { scene: 'plains', side: 'left', emphasis: 'dramatic' }
+        ),
+      ],
+    },
+  ],
+  unitDefeatEvents: [
+    {
+      id: 's5_defeat_neyuf',
+      targetUnitId: 's5_r_neyuf',
+      lines: [
+        line(
+          'neyuf',
+          '크윽… 내 총사령 직영대가 무너지다니! 코넬군이 북쪽에 건재한 상태에서 더 이상의 출혈은 라울 본토를 위태롭게 한다… 전군, 대열을 수습해 서쪽으로 물러나라!',
+          { scene: 'plains', side: 'right', emphasis: 'dramatic' }
+        ),
+      ],
+    },
+    {
+      id: 's5_defeat_arkas',
+      targetUnitId: 's5_c_arkas',
+      lines: [
+        line(
+          'arkas',
+          '이럴 수가… 제국 최정예 중보병 방진이 북방 소국의 화력과 기동 앞에 꺾였단 말인가! 라울군이 옆구리를 찌르기 전에 산맥 너머로 본대를 물려라!',
+          { scene: 'plains', side: 'right', emphasis: 'dramatic' }
         ),
       ],
     },
@@ -634,6 +669,23 @@ export const STAGE_5: StageDefinition = {
       ],
     },
     {
+      id: 's5_cassis_arkas',
+      commanderA: 'cassis',
+      commanderB: 'arkas',
+      lines: [
+        line(
+          'arkas',
+          '네가 시시스 쿼다 8세의 어린 아들인가. 2000년 코넬 제국의 철갑 본대 앞에서도 눈을 피하지 않다니, 제법 왕다운 기개로군!',
+          { scene: 'plains', side: 'right' }
+        ),
+        line(
+          'cassis',
+          '제국의 역사만큼이나 우리 쿼다 백성의 삶도 소중합니다, 아르카스 원수님! 이 평원에서 한 걸음도 더 나아가실 수 없습니다!',
+          { scene: 'plains', side: 'left' }
+        ),
+      ],
+    },
+    {
       id: 's5_kariut_conrat',
       commanderA: 'kariut',
       commanderB: 'conrat',
@@ -680,6 +732,23 @@ export const STAGE_5: StageDefinition = {
         line(
           'risina',
           '아르카스 원수님, 2000년 제국의 자부심에는 경의를 표합니다만… 쿼다의 하늘 아래에선 물러나 주셔야겠습니다!',
+          { scene: 'plains', side: 'left' }
+        ),
+      ],
+    },
+    {
+      id: 's5_gerda_enri',
+      commanderA: 'gerda',
+      commanderB: 'enri',
+      lines: [
+        line(
+          'enri',
+          '아스틸 철교에서의 승부, 이 대평원 눈보라 속에서 끝장을 보겠어요, 게르다!',
+          { scene: 'plains', side: 'right' }
+        ),
+        line(
+          'gerda',
+          '좋아, 엔리 나타르쥬. 왕립 마도원과 쿼다 마도단 중 누구의 술식이 전장을 지배하는지 결판을 내자!',
           { scene: 'plains', side: 'left' }
         ),
       ],

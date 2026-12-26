@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getPortraitUrl } from '../data/characters';
+import { CHARACTERS, getPortraitUrl } from '../data/characters';
 import {
   FACTION_META,
   FORMATION_MODIFIERS,
@@ -43,7 +43,7 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
 
   useEffect(() => {
     const renderer = new BattleCutsceneRenderer(combat);
-    const totalMs = speed === 2 ? 1250 : 2400;
+    const totalMs = speed === 2 ? 1350 : 2550;
     let rafId = 0;
     let finishTimer = 0;
     const startTs = performance.now();
@@ -75,7 +75,7 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
       if (p < 1) {
         rafId = window.requestAnimationFrame(loop);
       } else {
-        finishTimer = window.setTimeout(onFinish, speed === 2 ? 260 : 560);
+        finishTimer = window.setTimeout(onFinish, speed === 2 ? 280 : 580);
       }
     };
 
@@ -86,8 +86,8 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
     };
   }, [combat, speed, graphicsQuality, onFinish]);
 
-  const hitLerp = Math.max(0, Math.min(1, (progress - 0.42) / 0.36));
-  const counterLerp = Math.max(0, Math.min(1, (progress - 0.6) / 0.3));
+  const hitLerp = Math.max(0, Math.min(1, (progress - 0.38) / 0.38));
+  const counterLerp = Math.max(0, Math.min(1, (progress - 0.56) / 0.32));
 
   const atkTroopsNow = Math.round(
     combat.attackerTroopsBefore -
@@ -108,11 +108,23 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
 
   const atkTroopPct =
     combat.attackerTroopsBefore > 0
-      ? Math.max(0, Math.min(100, (atkTroopsNow / Math.max(1000, combat.attackerTroopsBefore)) * 100))
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            (atkTroopsNow / Math.max(1000, combat.attackerTroopsBefore)) * 100
+          )
+        )
       : 0;
   const defTroopPct =
     combat.defenderTroopsBefore > 0
-      ? Math.max(0, Math.min(100, (defTroopsNow / Math.max(1000, combat.defenderTroopsBefore)) * 100))
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            (defTroopsNow / Math.max(1000, combat.defenderTroopsBefore)) * 100
+          )
+        )
       : 0;
 
   const factionTextColor = (faction: CombatResult['attackerFaction']) =>
@@ -122,11 +134,33 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
         ? '#7ce3b8'
         : '#ff949a';
 
-  const showCutin = Boolean(combat.shoutText) && progress < 0.56;
-  const cutinFadeOut = progress > 0.44;
+  const showAttackerCutin = Boolean(combat.shoutText) && progress < 0.5;
+  const attackerFadeOut = progress > 0.4;
+
+  const showDefenderCutin =
+    Boolean(combat.defenderShoutText) && progress >= 0.48 && progress < 0.95;
+  const defenderFadeOut = progress > 0.85;
+
+  const defenderReactionBadge =
+    combat.defenderDestroyed
+      ? '💥 대대 붕괴'
+      : combat.defenderMoraleBefore > 0 && combat.defenderMoraleAfter === 0
+        ? '⚠ 사기 와해'
+        : combat.counterOccurred
+          ? '⚔ 반격 응전'
+          : combat.relativeFacing !== 'front'
+            ? '⚡ 기습 피격'
+            : '🛡 방어선 사수';
+
+  const attackerCmdName =
+    CHARACTERS[combat.attackerCommanderId]?.name ?? combat.attackerName;
+  const defenderCmdName =
+    CHARACTERS[combat.defenderCommanderId]?.name ?? combat.defenderName;
+
   const terrainName = TERRAIN_SPECS[combat.terrain]?.name ?? combat.terrain;
   const atkLoss = combat.attackerTroopsBefore - combat.attackerTroopsAfter;
   const defLoss = combat.defenderTroopsBefore - combat.defenderTroopsAfter;
+  const activeModifiers = (combat.modifiers ?? []).slice(0, 4);
 
   return (
     <div
@@ -189,6 +223,18 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
             <div className="cutscene-facing-sub">
               {FACING_BADGES[combat.relativeFacing]} · {terrainName}
             </div>
+            {activeModifiers.length > 0 && (
+              <div className="cutscene-mod-strip">
+                {activeModifiers.map((mod, idx) => (
+                  <span
+                    key={idx}
+                    className={`cutscene-mod-chip tone-${mod.tone}`}
+                  >
+                    {mod.label}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 방어군 (우측) 실시간 병력·사기 게이지 + 초상화 */}
@@ -241,17 +287,17 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
         <div className="cutscene-stage-wrap">
           <canvas ref={canvasRef} className="cutscene-canvas" />
 
-          {/* 지휘관 돌격 컷인 대사 배너 */}
-          {showCutin && combat.shoutText && (
+          {/* 공격군 지휘관 돌격 컷인 대사 (전반부 좌하단) */}
+          {showAttackerCutin && combat.shoutText && (
             <div
               className={`cutscene-cutin faction-${combat.attackerFaction} ${
-                cutinFadeOut ? 'fade-out' : ''
+                attackerFadeOut ? 'fade-out' : ''
               }`}
             >
               <div className="cutin-portrait">
                 <img
                   src={getPortraitUrl(combat.attackerPortraitId)}
-                  alt={combat.attackerName}
+                  alt={attackerCmdName}
                 />
               </div>
               <div className="cutin-body">
@@ -259,9 +305,38 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
                   className="cutin-name"
                   style={{ color: factionTextColor(combat.attackerFaction) }}
                 >
-                  {combat.attackerName}
+                  <span>{attackerCmdName}</span>
+                  <small className="cutin-badge">
+                    {combat.isOverwatch ? '요격 명령' : '공격 개시'}
+                  </small>
                 </div>
                 <div className="cutin-shout">“{combat.shoutText}”</div>
+              </div>
+            </div>
+          )}
+
+          {/* 방어군 지휘관 응전·반격·피습 컷인 대사 (후반부 우하단) */}
+          {showDefenderCutin && combat.defenderShoutText && (
+            <div
+              className={`cutscene-cutin defender-right faction-${combat.defenderFaction} ${
+                defenderFadeOut ? 'fade-out' : ''
+              }`}
+            >
+              <div className="cutin-body right">
+                <div
+                  className="cutin-name right"
+                  style={{ color: factionTextColor(combat.defenderFaction) }}
+                >
+                  <small className="cutin-badge defender">{defenderReactionBadge}</small>
+                  <span>{defenderCmdName}</span>
+                </div>
+                <div className="cutin-shout">“{combat.defenderShoutText}”</div>
+              </div>
+              <div className="cutin-portrait">
+                <img
+                  src={getPortraitUrl(combat.defenderPortraitId)}
+                  alt={defenderCmdName}
+                />
               </div>
             </div>
           )}

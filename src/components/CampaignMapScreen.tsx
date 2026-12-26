@@ -7,6 +7,7 @@ import { getStageSceneUrl } from '../renderer/assetRegistry';
 interface CampaignMapScreenProps {
   clearedStages: number[];
   stageGrades: Record<number, StageGrade>;
+  stageFeats?: Record<number, boolean>;
   difficulty: DifficultyMode;
   onChangeDifficulty: (mode: DifficultyMode) => void;
   onStartStage: (stageId: number) => void;
@@ -21,9 +22,16 @@ const WEATHER_LABEL: Record<string, string> = {
   fog: '안개',
 };
 
+const DIFF_STATUS_LABEL: Record<DifficultyMode, string> = {
+  strategist: '전략가 표준 (완화)',
+  classic: '원작 정통 (1.0×)',
+  mad_king: '미치광이 왕 (극한 1.15×)',
+};
+
 export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
   clearedStages,
   stageGrades,
+  stageFeats = {},
   difficulty,
   onChangeDifficulty,
   onStartStage,
@@ -48,6 +56,7 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
     (u) => u.faction !== 'quauda'
   ).length;
   const sCount = Object.values(stageGrades).filter((g) => g === 'S').length;
+  const featCount = Object.values(stageFeats).filter(Boolean).length;
 
   return (
     <main className="campaign-screen">
@@ -61,16 +70,22 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
         <div className="campaign-top-actions">
           <div className="difficulty-toggle compact" role="group" aria-label="난이도 선택">
             <button
-              className={`diff-pill ${difficulty === 'classic' ? 'active' : ''}`}
-              onClick={() => onChangeDifficulty('classic')}
-            >
-              원작 정통
-            </button>
-            <button
               className={`diff-pill ${difficulty === 'strategist' ? 'active' : ''}`}
               onClick={() => onChangeDifficulty('strategist')}
             >
-              전략가 표준
+              표준
+            </button>
+            <button
+              className={`diff-pill ${difficulty === 'classic' ? 'active' : ''}`}
+              onClick={() => onChangeDifficulty('classic')}
+            >
+              원작
+            </button>
+            <button
+              className={`diff-pill mad-king ${difficulty === 'mad_king' ? 'active' : ''}`}
+              onClick={() => onChangeDifficulty('mad_king')}
+            >
+              극한
             </button>
           </div>
           <button
@@ -100,7 +115,6 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
               alt="아대륙 훠리스 전략 지도"
               className="world-map-img"
             />
-            {/* 양피지 고지도 위 선명한 3국·수도 한글 지명 레이어 */}
             <div className="world-map-labels" aria-hidden="true">
               <div className="map-nation-label raul" style={{ left: '21%', top: '23%' }}>
                 <strong>라울 연합왕국</strong>
@@ -118,7 +132,6 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
                 <span>동방 2000년 대국</span>
               </div>
             </div>
-            {/* 진군 경로 점선 오버레이 */}
             <svg
               className="world-map-routes"
               viewBox="0 0 800 460"
@@ -144,7 +157,6 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
               })}
             </svg>
 
-            {/* 5개 장 거점 핀 */}
             {CAMPAIGN_STAGES.map((st) => {
               const isSelected = st.id === selectedStage.id;
               const isCleared = clearedStages.includes(st.id);
@@ -175,21 +187,20 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
 
           <div className="campaign-progress-bar tabular">
             <span>
-              전역 진척도: <b>{clearedStages.length} / {CAMPAIGN_STAGES.length}</b> 장 격파
+              진척도: <b>{clearedStages.length}/{CAMPAIGN_STAGES.length}</b>장 · 특무{' '}
+              <b style={{ color: 'var(--brass-bright)' }}>{featCount}/5</b>
             </span>
             <span>
-              최고 S등급: <b style={{ color: 'var(--brass-bright)' }}>{sCount}</b> 회
+              S등급: <b style={{ color: 'var(--brass-bright)' }}>{sCount}</b>회
             </span>
             <span>
-              선택 난이도:{' '}
-              <b>{difficulty === 'classic' ? '원작 정통 (1.0×)' : '전략가 표준 (완화)'}</b>
+              난이도: <b>{DIFF_STATUS_LABEL[difficulty]}</b>
             </span>
           </div>
         </section>
 
         {/* 선택 스테이지 작전 정보 패널 */}
         <aside className="campaign-intel adf-panel" aria-label="선택 작전 정보">
-          {/* 선택 스테이지 1998 OVA 전장 풍경 히어로 프리뷰 */}
           <div
             className="stage-hero-banner compact"
             style={{
@@ -229,6 +240,20 @@ export const CampaignMapScreen: React.FC<CampaignMapScreenProps> = ({
               <span>{selectedStage.defeat.description}</span>
             </div>
           </div>
+
+          {selectedStage.tacticalFeat && (
+            <div className={`feat-banner-box ${stageFeats[selectedStage.id] ? 'achieved' : ''}`}>
+              <div className="feat-banner-head">
+                <strong>
+                  ✦ 보조 전술 특무: {selectedStage.tacticalFeat.title}
+                </strong>
+                <span>{stageFeats[selectedStage.id] ? '달성 완료' : '미달성'}</span>
+              </div>
+              <div className="feat-banner-desc">
+                {selectedStage.tacticalFeat.description} (달성 시 S/A 기준 +1턴 여유)
+              </div>
+            </div>
+          )}
 
           <div className="intel-stats tabular">
             <span>아군 {playerCount}대대</span>

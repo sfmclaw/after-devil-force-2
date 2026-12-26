@@ -127,7 +127,7 @@ export function createBattalion(p: CreateBattalionParams): Battalion {
 export interface LineOpts {
   side?: 'left' | 'right';
   scene?: EventSceneId;
-  emphasis?: 'normal' | 'dramatic';
+  emphasis?: 'normal' | 'dramatic' | 'memory';
 }
 
 /** 2인 대면 연출 및 배경 전환 지원 대사 생성 헬퍼 */

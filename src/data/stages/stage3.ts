@@ -4,7 +4,8 @@ import { createBattalion, line, parseTerrainGrid } from './helpers';
 /**
  * 제3장: 안개 낀 철교의 수성
  * - 원작 4장 '빗속에서'의 전율을 계승하는 폭우 속 철교 방어전!
- * - 시블 참모·바이르 1사단장·컨러트 기병사단·라울 마법사단 vs 카시스·크랩스·게르다(+7턴 류더스 증원)
+ * - 라울에서 카시스를 구출했던 두 영웅(크랩스 제4사단 + 라듀스 근위대)과 게르다 마도단이
+ *   시블 튜어·바이르·컨러트·엔리 나타르쥬의 대공세를 막아내고 제7턴 류더스 증원과 합류
  */
 const MAP_ROWS = [
   'FF.....~..FF....',
@@ -37,9 +38,16 @@ export const STAGE_3: StageDefinition = {
   height: 13,
   grid: parseTerrainGrid(MAP_ROWS),
   briefingSummary:
-    '주력 1사단과 용기병대가 동부 전선으로 이동한 틈을 라울의 천재 참모 시블 튜어가 정확히 찔렀다. 폭우가 쏟아지는 아스틸 강 너머로 바이르 1사단장, 컨러트 기병사단, 라울 마법사단이 밀려든다. 카시스 국왕과 철벽 제4사단장 크랩스, 게르다의 마도단은 철교 병목에서 16턴을 버티거나 적 주력 9개 대대를 분쇄해야 한다.',
+    '주력 1사단과 제3사단·용기병대가 동부 전선으로 이동한 틈을 라울의 천재 참모 시블 튜어가 정확히 찔렀다. 폭우가 쏟아지는 아스틸 강 너머로 바이르 1사단장, 컨러트 기병사단, 엔리 나타르쥬의 마법사단이 밀려든다. 카시스 국왕과 철벽 제4사단장 크랩스, 라듀스 근위대, 게르다 마도단은 철교 병목에서 16턴을 버티거나 적 주력 9개 대대를 분쇄해야 한다.',
   tacticalHint:
-    '① 강을 건널 수 있는 길은 북쪽·남쪽 [철교] 2곳뿐입니다. 크랩스 제4사단 중보병을 다리 출구에 세워 적 진격을 막으세요.\n② 게르다 마도병은 다리 뒤 안전한 위치에서 1턴 충전 후 철교 위에 뭉친 적에게 [마법 포격]을 꽂으면 사기를 한 번에 무너뜨립니다.\n③ 우상단 [위협범위] 토글로 적 마도병 6칸 사거리를 확인하고, 충전 시 [산개 대열]로 전환하세요. 7턴에는 류더스 증원이 도착합니다!',
+    '① 강을 건널 수 있는 길은 북쪽·남쪽 [철교] 2곳뿐입니다. 크랩스 제4사단과 라듀스 근위 중보병을 다리 출구에 세워 병목을 틀어막으세요.\n② 게르다 마도병은 다리 뒤 안전한 위치에서 1턴 충전 후 철교 위에 뭉친 적에게 [마법 포격]을 꽂으면 사기를 단숨에 붕괴시킵니다.\n③ 상단 [위협] 토글로 엔리 등 적 마도병 6칸 사거리를 확인하고 [산개 대열]로 피해를 줄이세요. 5턴 적 증원 뒤 7턴에 류더스가 도착합니다!',
+  tacticalFeat: {
+    id: 's3_feat',
+    title: '철교의 양대 선봉 격파',
+    description: '라울 선봉장 바이르 대대와 컨러트 기병사단 직영대를 모두 격파하고 승리',
+    type: 'kill_all_targets',
+    targetUnitIds: ['s3_r_byle', 's3_r_conrat'],
+  },
   victory: {
     type: 'survive_or_kill',
     description: '16턴 동안 철교 요새 사수, 또는 라울군 9개 대대 격멸',
@@ -51,7 +59,7 @@ export const STAGE_3: StageDefinition = {
       '철교 요새(14, 6) 피점령, 아군 4개 대대 괴멸, 또는 사단 직영대대 괴멸',
     protectCastle: { x: 14, y: 6 },
     maxPlayerLosses: 4,
-    protectUnitIds: ['s3_q_cassis', 's3_q_krebs'],
+    protectUnitIds: ['s3_q_cassis', 's3_q_krebs', 's3_q_radus'],
     protectAllDivisionHQ: true,
   },
   initialUnits: [
@@ -157,7 +165,7 @@ export const STAGE_3: StageDefinition = {
       troops: 700,
     }),
 
-    // === 쿼다 마도단 (게르다) & 기병 정찰 ===
+    // === 쿼다 마도단 (게르다) & 왕실 근위기사단 (라듀스) ===
     createBattalion({
       id: 's3_q_gerda',
       name: '쿼다 마도사단',
@@ -173,21 +181,24 @@ export const STAGE_3: StageDefinition = {
       troops: 30,
     }),
     createBattalion({
-      id: 's3_q_scout',
-      name: '제3사단 파견기병대',
-      commanderId: 'lirina',
+      id: 's3_q_radus',
+      name: '근위 우익기동대대',
+      commanderId: 'radus',
       faction: 'quauda',
-      divisionId: 'q_div2',
-      divisionName: '쿼다 제2사단',
-      divisionLeaderId: 'cassis',
-      unitClass: 'cavalry',
+      divisionId: 'q_guard',
+      divisionName: '쿼다 근위기사단',
+      isDivisionHQ: true,
+      unitClass: 'heavy_infantry',
       x: 11,
       y: 5,
       facing: 'W',
-      troops: 660,
+      formation: 'column',
+      troops: 780,
+      morale: 120,
+      maxMorale: 120,
     }),
 
-    // === 라울 침공군 (시블 참모 기획 · 바이르 & 컨러트 선봉) ===
+    // === 라울 침공군 (시블 참모 기획 · 바이르 & 컨러트 & 엔리 선봉) ===
     createBattalion({
       id: 's3_r_conrat',
       name: '라울 제3사단 직영기병',
@@ -326,9 +337,8 @@ export const STAGE_3: StageDefinition = {
     }),
     createBattalion({
       id: 's3_r_mage1',
-      name: '라울 마법사단 제1대대',
-      commanderId: 'officer_raul',
-      commanderName: '엔리 나타르쥬',
+      name: '라울 마법사단 엔리 직영',
+      commanderId: 'enri',
       faction: 'raul',
       divisionId: 'r_mage',
       divisionName: '라울 마법사단',
@@ -360,7 +370,7 @@ export const STAGE_3: StageDefinition = {
   openingDialogue: [
     line(
       'sible',
-      '후후… 동부 설원에 정예 1사단과 용기병을 빼돌린 순간, 너의 수는 이미 내 손바닥 위에 올라왔다, 에스크 건블레이드! 사관학교 병기연습 때의 굴욕과 콰이러스의 치욕—오늘 이 아스틸 철교에서 이자까지 쳐서 갚아주마!',
+      '후후… 동부 설원에 제3사단과 화룡 용기병을 빼돌린 순간, 너의 수는 이미 내 손바닥 위에 올라왔다, 에스크 건블레이드! 사관학교 병기연습 때의 굴욕과 콰이러스의 치욕—오늘 이 아스틸 철교에서 이자까지 쳐서 갚아주마!',
       { scene: 'bridge', side: 'right', emphasis: 'dramatic' }
     ),
     line(
@@ -369,28 +379,33 @@ export const STAGE_3: StageDefinition = {
       { scene: 'bridge', side: 'right' }
     ),
     line(
-      'conrat',
-      '카리우트 웨그너가 없는 전장은 조금 김이 빠지지만… 쿼다 국왕의 목이라면 공훈으로 충분하겠지. 제3기병사단, 북쪽 철교로 쇄도하라!',
+      'enri',
+      '강 건너에 게르다 메라르디의 청백색 마력 파장이 느껴지는군요. 11명으로 우리 왕립 마법사단을 농락했던 빚, 오늘 이 빗속에서 깨끗이 정산하겠어요.',
       { scene: 'bridge', side: 'right' }
     ),
     line(
       'cassis',
-      '…이 빗소리, 지난해 벨츠성 빗속에서 마그너스 장군님을 잃었던 그날과 똑같군요. 또다시 동료들을 잃게 되는 건 아닐까요…',
+      '…이 차가운 빗소리, 지난해 벨츠성 빗속에서 마그너스 장군님을 잃었던 그날과 똑같군요. 카리우트와 리시너는 아직 동부에서 돌아오는 길인데…',
       { scene: 'bridge', side: 'left' }
     ),
     line(
       'partia',
-      '폐하, 약한 소리 하지 마세요! 지금 다리 끝에 서 있는 크랩스 장군님도, 게르다 씨도, 모두 폐하의 눈을 보고 있습니다. 폐하께서 버티셔야 쿼다가 버팁니다!',
+      '폐하, 약한 소리 하지 마세요! 지금 다리 끝에 서 있는 크랩스 장군님도, 라듀스 단장님도, 모두 폐하의 등만 바라보고 있습니다. 폐하께서 버티셔야 쿼다가 버팁니다!',
+      { scene: 'bridge', side: 'left' }
+    ),
+    line(
+      'radus',
+      '하하, 파르티아 아가씨 말이 백번 옳다! 폐하, 기억나십니까? 1년 전 크랩스와 내가 라울 수도에서 폐하를 모시고 탈출할 때도 이런 억수 같은 비가 내렸지요. 그때도 못 뚫린 우리 두 사람의 방패가 여기서 뚫릴 리 없잖습니까!',
       { scene: 'bridge', side: 'left' }
     ),
     line(
       'krebs',
-      '파르티아 양의 말씀이 옳습니다, 폐하. 라울에서 폐하를 구출해 모셔 왔던 그날처럼, 제4사단 중보병이 이 철교 끝에 서 있는 한 단 한 명의 적도 요새로 들이지 않겠습니다!',
+      '그렇습니다, 폐하. 제4사단 중보병과 근위기사단이 이 두 철교 끝에 서 있는 한, 단 한 명의 라울병도 요새 안으로 들이지 않겠습니다!',
       { scene: 'bridge', side: 'left', emphasis: 'dramatic' }
     ),
     line(
       'gerda',
-      '강 건너에 라울 마법사단 기척이 둘 느껴집니다. 저도 북쪽 철교를 겨냥해 마력을 집중하겠으니, 충전하는 동안 전선을 사수해 주세요. 류더스의 1사단이 회군할 때까지만 버티면 우리의 승리입니다.',
+      '강 건너에 엔리 나타르쥬가 직접 나왔군요. 저도 북쪽 철교 입구를 겨냥해 마력을 모으겠으니, 영창이 끝날 때까지 다리 어귀를 사수해 주세요. 류더스의 제1사단이 강행군으로 회군할 때까지만 버티면 우리의 승리입니다!',
       { scene: 'bridge', side: 'left' }
     ),
   ],
@@ -401,12 +416,47 @@ export const STAGE_3: StageDefinition = {
       lines: [
         line(
           'gerda',
-          '폭우 속에서도 라울 마법사단이 마력을 모으고 있습니다! 우상단 [위협범위]로 6칸 마름모 사거리를 확인하고, 피할 수 없는 부대는 [산개 대열]로 피해를 줄이세요!',
+          '폭우 속에서도 엔리의 라울 마법사단이 영창에 들어갔습니다! 다리 어귀에 밀집한 대대는 즉시 대열 간격을 넓혀 산개 진형으로 충격을 흘려내세요!',
           { scene: 'bridge', side: 'left' }
         ),
         line(
-          'sible',
-          '버텨 봐야 소용없다! 두 개의 철교를 동시에 압박하라—소국의 방진은 곧 한계에 달한다!',
+          'enri',
+          '후후, 빗줄기가 아무리 거세도 왕립 마도학파의 뇌전은 흐려지지 않습니다! 철교 위의 방패째로 태워 드리죠!',
+          { scene: 'bridge', side: 'right' }
+        ),
+      ],
+    },
+  ],
+  unitDefeatEvents: [
+    {
+      id: 's3_defeat_byle',
+      targetUnitId: 's3_r_byle',
+      lines: [
+        line(
+          'byle',
+          '크윽… 이 좁은 철교 위에서 크랩스와 라듀스의 방벽을 끝내 뚫지 못했단 말인가! 분하지만 부상병을 거두어 강 서안으로 물러나라!',
+          { scene: 'bridge', side: 'right', emphasis: 'dramatic' }
+        ),
+      ],
+    },
+    {
+      id: 's3_defeat_conrat',
+      targetUnitId: 's3_r_conrat',
+      lines: [
+        line(
+          'conrat',
+          '말도 안 돼… 철교 위 화망에 군마들이 발을 딛지 못해! 시블 참모, 기병사단을 더 밀어 넣는 건 무모한 소모전일 뿐이다! 후퇴한다!',
+          { scene: 'bridge', side: 'right', emphasis: 'dramatic' }
+        ),
+      ],
+    },
+    {
+      id: 's3_defeat_enri',
+      targetUnitId: 's3_r_mage1',
+      lines: [
+        line(
+          'enri',
+          '아앗… 마도 결계가 찢어졌어! 게르다 메라르디, 이 원한은 본군 회전에서 반드시 되갚겠어요!',
           { scene: 'bridge', side: 'right' }
         ),
       ],
@@ -415,7 +465,7 @@ export const STAGE_3: StageDefinition = {
   victoryDialogue: [
     line(
       'sible',
-      '말도 안 돼… 두 배가 넘는 병력과 마법사단까지 쏟아부었는데 철교 하나를 뚫지 못하다니!! 제4사단의 중보병 방진과 게르다의 마법 포격이 이토록 치밀할 줄이야… 퇴각하라!!',
+      '말도 안 돼… 두 배가 넘는 병력과 엔리의 마법사단까지 쏟아부었는데 철교 하나를 뚫지 못하다니!! 크랩스의 방진과 게르다의 포격이 이토록 치밀할 줄이야… 전군 퇴각하라!!',
       { scene: 'bridge', side: 'right', emphasis: 'dramatic' }
     ),
     line(
@@ -430,17 +480,17 @@ export const STAGE_3: StageDefinition = {
     ),
     line(
       'esk',
-      '훌륭히 버텼어, 카시스. 시블 녀석, 정석대로만 치고 들어오다 철교 병목에 스스로 갇혔더군. 그리고 반가운 소식이 있다—카리우트와 리시너가 설원에서 선왕 암살의 결정적 물증을 확보했어.',
+      '훌륭히 버텼어, 카시스. 시블 녀석, 교범대로 압박해 들어오다 철교 병목에 스스로 갇혔더군. 그리고 기다리던 소식이 도착했다—카리우트와 리시너가 동부 설원에서 선왕 암살의 결정적 물증을 확보했어.',
       { scene: 'palace', side: 'left' }
     ),
     line(
       'gerda',
-      '암호 문서를 해독해 흑막인 코넬 특무마도단장 ‘발더스 카인’의 은신처를 특정했습니다. 동부 황지의 크로노스 고대 유적입니다.',
+      '암호 문서를 해독해 흑막인 코넬 특무마도단장 ‘발더스 카인’과 내통자 바르가스 일당의 은신처를 특정했습니다. 동부 황지의 크로노스 고대 유적입니다.',
       { scene: 'palace', side: 'right' }
     ),
     line(
       'ryudas',
-      '시시스 폐하를 그렇게 비열하게 해친 놈이 거기 숨어 있단 말이지? 카시스 폐하, 이번 토벌전은 우리 세 고아—나와 카리우트, 리시너에게 맡겨 주십시오!',
+      '시시스 폐하를 그렇게 비열하게 해친 놈들과 배신자 무리가 거기 숨어 있단 말이지? 카시스 폐하, 이번 토벌전은 우리 세 고아—나와 카리우트, 리시너에게 맡겨 주십시오!',
       { scene: 'palace', side: 'left', emphasis: 'dramatic' }
     ),
   ],
@@ -463,12 +513,12 @@ export const STAGE_3: StageDefinition = {
       lines: [
         line(
           'ryudas',
-          '늦어서 미안하다, 폐하! 제1사단 선봉대가 동부에서 강행군으로 도착했다! 라울 놈들, 지금부터 반격이다!!',
+          '늦어서 미안하다, 폐하! 제1사단 선봉대가 동부에서 밤낮없이 강행군으로 도착했다! 라울 놈들, 지금부터 반격이다!!',
           { scene: 'bridge', side: 'left', emphasis: 'dramatic' }
         ),
         line(
           'sible',
-          '뭐라고?! 제1사단이 벌써 여기까지 돌아왔단 말인가?! 말도 안 되는 행군 속도다!',
+          '뭐라고?! 제1사단이 벌써 여기까지 돌아왔단 말인가?! 상식을 벗어난 행군 속도다!',
           { scene: 'bridge', side: 'right' }
         ),
       ],
@@ -487,6 +537,42 @@ export const STAGE_3: StageDefinition = {
           facing: 'W',
           troops: 950,
           morale: 115,
+        }),
+      ],
+    },
+    {
+      turn: 5,
+      phase: 'enemy',
+      lines: [
+        line(
+          'sible',
+          '쿼다의 증원이 당도하기 전에 숨통을 끊어야 한다! 내 직속 강습예비대까지 북쪽 가도로 투입하라—단숨에 철교 방어선을 무너뜨려라!',
+          { scene: 'bridge', side: 'right', emphasis: 'dramatic' }
+        ),
+        line(
+          'krebs',
+          '시블 튜어가 예비대까지 직접 끌고 나왔군! 제1사단이 도착할 때까지 앞으로 두 호흡이다—방패를 단단히 맞대라!',
+          { scene: 'bridge', side: 'left' }
+        ),
+      ],
+      units: [
+        createBattalion({
+          id: 's3_r_sible_res',
+          name: '시블 직속 강습보병대',
+          commanderId: 'sible',
+          faction: 'raul',
+          divisionId: 'r_div5',
+          divisionName: '라울 혼성 공성군단',
+          divisionLeaderId: 'byle',
+          unitClass: 'infantry',
+          x: 1,
+          y: 4,
+          facing: 'E',
+          formation: 'line',
+          troops: 820,
+          morale: 110,
+          aiBehavior: 'engaged',
+          aggroRange: 8,
         }),
       ],
     },
@@ -522,6 +608,40 @@ export const STAGE_3: StageDefinition = {
         line(
           'krebs',
           '왕국 치안을 떠받치는 제4사단의 방패가 그리 쉽게 뚫릴 것 같으냐! 덤벼라, 바이르!',
+          { scene: 'bridge', side: 'left' }
+        ),
+      ],
+    },
+    {
+      id: 's3_radus_byle',
+      commanderA: 'radus',
+      commanderB: 'byle',
+      lines: [
+        line(
+          'radus',
+          '오호, 라울 최강이라던 바이르 1사단장 아니신가! 빗물에 투구 녹슬기 전에 우리 근위기사단과 검이나 한번 섞어 보자고!',
+          { scene: 'bridge', side: 'left' }
+        ),
+        line(
+          'byle',
+          '경박한 주둥아리군, 쿼다 근위대장! 그 여유가 언제까지 가나 보자!',
+          { scene: 'bridge', side: 'right' }
+        ),
+      ],
+    },
+    {
+      id: 's3_gerda_enri',
+      commanderA: 'gerda',
+      commanderB: 'enri',
+      lines: [
+        line(
+          'enri',
+          '드디어 마주 섰군요, 게르다 메라르디! 왕립 마도원 수석의 자존심을 걸고 당신의 술식을 깨뜨려 보이겠어요!',
+          { scene: 'bridge', side: 'right' }
+        ),
+        line(
+          'gerda',
+          '학원의 교리만 외운 온실 속 마법으로 실전 마도단을 이길 수 있을 리 없지. 덤벼 봐라, 엔리!',
           { scene: 'bridge', side: 'left' }
         ),
       ],

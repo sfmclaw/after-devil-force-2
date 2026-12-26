@@ -1,10 +1,12 @@
 import {
   executeCombat,
   findOverwatchShooter,
+  getOverwatchTiles,
+  getRelativeFacing,
   isInMagicRange,
   previewCombat,
 } from './combat';
-import { manhattanDistance } from './commandAura';
+import { findDivisionCommandStatus, manhattanDistance } from './commandAura';
 import {
   FORMATION_MODIFIERS,
   getFireApCost,
@@ -24,6 +26,7 @@ import type {
   DifficultyMode,
   Formation,
   GridCoord,
+  MoveNode,
   StageDefinition,
   TerrainType,
 } from './types';
@@ -35,6 +38,117 @@ export interface AiStepOutcome {
   logs: string[];
   movedTo?: GridCoord;
   movedPath?: GridCoord[];
+}
+
+/**
+ * 제병협동 전술 우선순위 스케줄러:
+ * 1순위: 마력 충전 완료 마도병 (선제 포격으로 아군 대열 사기 분쇄)
+ * 2순위: 사격·척탄 보유 화력 부대 (보병 일제사격·용기병 척탄으로 사기 삭감)
+ * 3순위: 미충전 마도병 (포격 사거리 진입 및 마력 충전)
+ * 4순위: 백병 충격 부대 (중보병·기병 — 사기가 깎인 대열에 결정타 돌격)
+ */
+export function selectNextEnemyActor(units: Battalion[]): Battalion | null {
+  const candidates = units.filter(
+    (u) => u.troops > 0 && u.faction !== 'quauda' && !u.actedThisTurn
+  );
+  if (candidates.length === 0) return null;
+
+  const alivePlayers = units.filter((u) => u.troops > 0 && u.faction === 'quauda');
+
+  const getPriorityTier = (u: Battalion): number => {
+    if (u.morale <= 0) return 0;
+    if (u.unitClass === 'mage' && u.magicCharged && u.ap >= MAGIC_CAST_AP_COST) {
+      return 1;
+    }
+    if (u.unitClass === 'dragoon' && u.grenades > 0) {
+      return 2;
+    }
+    if (u.unitClass === 'infantry' && u.ammo >= 1) {
+      return 2;
+    }
+    if (u.unitClass === 'mage') {
+      return 3;
+    }
+    return 4;
+  };
+
+  const getMinPlayerDist = (u: Battalion): number => {
+    if (alivePlayers.length === 0) return 99;
+    let best = 99;
+    for (const p of alivePlayers) {
+      const d = manhattanDistance(u, p);
+      if (d < best) best = d;
+    }
+    return best;
+  };
+
+  const sorted = [...candidates].sort((a, b) => {
+    const tierDiff = getPriorityTier(a) - getPriorityTier(b);
+    if (tierDiff !== 0) return tierDiff;
+    return getMinPlayerDist(a) - getMinPlayerDist(b);
+  });
+
+  return sorted[0] ?? null;
+}
+
+/** 병종·난이도에 따라 최적의 쿼다 표적 대대를 선정 */
+function chooseTacticalPlayerTarget(
+  unit: Battalion,
+  playerUnits: Battalion[],
+  difficulty: DifficultyMode
+): { target: Battalion; nearestPlayer: Battalion; nearestDist: number } {
+  let nearestPlayer = playerUnits[0];
+  let nearestDist = manhattanDistance(unit, nearestPlayer);
+  for (const p of playerUnits) {
+    const d = manhattanDistance(unit, p);
+    if (d < nearestDist) {
+      nearestDist = d;
+      nearestPlayer = p;
+    }
+  }
+
+  if (difficulty === 'strategist') {
+    return { target: nearestPlayer, nearestPlayer, nearestDist };
+  }
+
+  const slack = difficulty === 'mad_king' ? 3 : 2;
+  let bestTarget = nearestPlayer;
+  let bestScore = -9999;
+
+  for (const p of playerUnits) {
+    const d = manhattanDistance(unit, p);
+    if (d > nearestDist + slack) continue;
+
+    let score = -d * 10;
+    // 호위에서 이탈한 소수 정예 마도병 최우선 노림
+    if (p.unitClass === 'mage' && p.maxTroops <= 60) {
+      score += 32;
+    }
+    if (p.isDivisionHQ) {
+      score += 8;
+    }
+    // 충격 부대(중보병·기병)는 사기가 흔들린 대대를 노리고, 사격 부대는 건재한 전열의 사기를 깎음
+    if (unit.unitClass === 'heavy_infantry' || unit.unitClass === 'cavalry') {
+      if (p.morale < 30) score += 24;
+      else if (p.morale < 55) score += 14;
+      else if (
+        unit.unitClass === 'cavalry' &&
+        (p.unitClass === 'infantry' || p.unitClass === 'heavy_infantry')
+      ) {
+        score -= 10;
+      }
+    } else if (unit.unitClass === 'infantry' || unit.unitClass === 'dragoon') {
+      if (p.morale >= 50) score += 10;
+      if (p.troops <= 240) score += 14;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestTarget = p;
+    }
+  }
+
+  return { target: bestTarget, nearestPlayer, nearestDist };
 }
 
 export function executeSingleEnemyUnitTurn(
@@ -68,17 +182,12 @@ export function executeSingleEnemyUnitTurn(
     return { unitId, units, combats, logs };
   }
 
-  let nearestPlayer = playerUnits[0];
-  let nearestDist = manhattanDistance(unit, nearestPlayer);
-  for (const p of playerUnits) {
-    const d = manhattanDistance(unit, p);
-    if (d < nearestDist) {
-      nearestDist = d;
-      nearestPlayer = p;
-    }
-  }
+  const { target: tacticalTarget, nearestPlayer, nearestDist } =
+    chooseTacticalPlayerTarget(unit, playerUnits, difficulty);
 
-  if (nearestDist <= unit.aggroRange && unit.aiBehavior !== 'engaged') {
+  const effectiveAggro =
+    difficulty === 'mad_king' ? unit.aggroRange + 1 : unit.aggroRange;
+  if (nearestDist <= effectiveAggro && unit.aiBehavior !== 'engaged') {
     unit = { ...unit, aiBehavior: 'engaged' };
     replaceUnit(unit);
   }
@@ -88,7 +197,15 @@ export function executeSingleEnemyUnitTurn(
     if (unit.magicCharged && unit.ap >= MAGIC_CAST_AP_COST) {
       const targetInRange = playerUnits
         .filter((p) => isInMagicRange(unit!, p))
-        .sort((a, b) => b.troops - a.troops)[0];
+        .sort((a, b) => {
+          const scoreA =
+            a.troops * (a.formation === 'skirmish' ? 0.62 : 1.0) +
+            (a.isDivisionHQ ? 160 : 0);
+          const scoreB =
+            b.troops * (b.formation === 'skirmish' ? 0.62 : 1.0) +
+            (b.isDivisionHQ ? 160 : 0);
+          return scoreB - scoreA;
+        })[0];
 
       if (targetInRange) {
         const { updatedAttacker, updatedDefender, result } = executeCombat(
@@ -153,6 +270,7 @@ export function executeSingleEnemyUnitTurn(
       const moved = moveUnitStepwise(
         unit,
         nearestPlayer,
+        null,
         units,
         grid,
         2,
@@ -189,27 +307,39 @@ export function executeSingleEnemyUnitTurn(
   const goalCoord: GridCoord =
     stage.defeat.protectCastle && unit.aiBehavior !== 'engaged'
       ? stage.defeat.protectCastle
-      : nearestPlayer;
+      : tacticalTarget;
 
   if (unit.aiBehavior === 'guard' && nearestDist > 2) {
-    replaceUnit({
+    let guardUnit: Battalion = {
       ...unit,
       facing: getDirectionBetween(unit, nearestPlayer),
+    };
+    guardUnit = maybeAdoptAntiMagicSkirmish(guardUnit, units, difficulty, logs);
+    replaceUnit({
+      ...guardUnit,
       actedThisTurn: true,
     });
     return { unitId, units, combats, logs };
   }
 
-  // === 3) 이동 단계 ===
+  // === 3) 이동 단계 (측후방 포위·요격 회피·지휘권 유지 경로 탐색) ===
   let movedTo: GridCoord | undefined;
   let movedPath: GridCoord[] | undefined;
-  if (nearestDist > 1) {
+  const targetDist = manhattanDistance(unit, tacticalTarget);
+  const alreadyAdjacentToGoodTarget =
+    nearestDist === 1 &&
+    (difficulty === 'strategist' || targetDist === 1);
+
+  if (!alreadyAdjacentToGoodTarget) {
     const maxSteps = unit.aiBehavior === 'engaged' ? 5 : 2;
     const targetDest =
-      unit.aiBehavior === 'engaged' ? nearestPlayer : goalCoord;
+      unit.aiBehavior === 'engaged' ? tacticalTarget : goalCoord;
+    const engagedTargetUnit =
+      unit.aiBehavior === 'engaged' ? tacticalTarget : null;
     const moved = moveUnitStepwise(
       unit,
       targetDest,
+      engagedTargetUnit,
       units,
       grid,
       maxSteps,
@@ -235,9 +365,20 @@ export function executeSingleEnemyUnitTurn(
     return { unitId, units, combats, logs, movedTo, movedPath };
   }
 
+  // 인접 표적 중 측후방 기습 또는 저사기·마도병 우선 타격
   const adjacentTarget = alivePlayers
     .filter((p) => manhattanDistance(unit!, p) === 1)
-    .sort((a, b) => a.morale - b.morale || a.troops - b.troops)[0];
+    .sort((a, b) => {
+      const relA = getRelativeFacing(unit!, a);
+      const relB = getRelativeFacing(unit!, b);
+      const flankScore = (r: typeof relA) =>
+        r === 'rear' ? 30 : r === 'side' ? 16 : 0;
+      const mageScore = (p: Battalion) =>
+        p.unitClass === 'mage' && p.maxTroops <= 60 ? 50 : 0;
+      const scoreA = flankScore(relA) + mageScore(a) + (100 - a.morale) * 0.4;
+      const scoreB = flankScore(relB) + mageScore(b) + (100 - b.morale) * 0.4;
+      return scoreB - scoreA || a.troops - b.troops;
+    })[0];
 
   if (adjacentTarget) {
     const targetDir = getDirectionBetween(unit, adjacentTarget);
@@ -270,12 +411,26 @@ export function executeSingleEnemyUnitTurn(
       }
     }
 
-    const preferMelee =
-      adjacentTarget.morale <= 45 ||
-      unit.unitClass === 'heavy_infantry' ||
-      unit.ammo < 1;
-
     const currentAdj = getUnit(adjacentTarget.id);
+    const relFacingNow = currentAdj
+      ? getRelativeFacing(unit, currentAdj)
+      : 'front';
+    const isUnfavorableCavFrontal =
+      Boolean(currentAdj) &&
+      unit.unitClass === 'cavalry' &&
+      (currentAdj!.unitClass === 'infantry' ||
+        currentAdj!.unitClass === 'heavy_infantry') &&
+      relFacingNow === 'front' &&
+      currentAdj!.morale >= 50;
+
+    const preferMelee =
+      !isUnfavorableCavFrontal &&
+      ((currentAdj?.unitClass === 'mage' && currentAdj.maxTroops <= 60) ||
+        adjacentTarget.morale <= 42 ||
+        unit.unitClass === 'heavy_infantry' ||
+        unit.ammo < 1 ||
+        relFacingNow === 'rear');
+
     if (!preferMelee && unit.troops > 0 && currentAdj && currentAdj.troops > 0) {
       const volleyCost = getVolleyApCost(unit.unitClass, unit.faction);
       const fireCost = getFireApCost(unit.unitClass, unit.faction);
@@ -291,67 +446,83 @@ export function executeSingleEnemyUnitTurn(
             ? 'fire'
             : 'melee';
 
-      const prev = previewCombat(
-        unit,
-        currentAdj,
-        action,
-        units,
-        grid,
-        difficulty
-      );
-      if (prev.canExecute) {
-        const { updatedAttacker, updatedDefender, result } = executeCombat(
+      if (action !== 'melee' || !isUnfavorableCavFrontal || difficulty === 'strategist') {
+        const prev = previewCombat(
           unit,
           currentAdj,
           action,
           units,
           grid,
-          false,
-          difficulty,
-          stage.weather
+          difficulty
         );
-        replaceUnit(updatedAttacker);
-        replaceUnit(updatedDefender);
-        combats.push(result);
-        logs.push(
-          `${unit.name}의 ${action === 'volley' ? '일제사격' : action === 'fire' ? '사격' : '백병전'} → ${currentAdj.name} (병력 -${result.defenderTroopsBefore - result.defenderTroopsAfter}, 사기 -${result.defenderMoraleBefore - result.defenderMoraleAfter})`
-        );
-        unit = getUnit(unitId)!;
+        if (prev.canExecute) {
+          const { updatedAttacker, updatedDefender, result } = executeCombat(
+            unit,
+            currentAdj,
+            action,
+            units,
+            grid,
+            false,
+            difficulty,
+            stage.weather
+          );
+          replaceUnit(updatedAttacker);
+          replaceUnit(updatedDefender);
+          combats.push(result);
+          logs.push(
+            `${unit.name}의 ${action === 'volley' ? '일제사격' : action === 'fire' ? '사격' : '백병전'} → ${currentAdj.name} (병력 -${result.defenderTroopsBefore - result.defenderTroopsAfter}, 사기 -${result.defenderMoraleBefore - result.defenderMoraleAfter})`
+          );
+          unit = getUnit(unitId)!;
+        }
       }
     }
 
     const updatedTarget = getUnit(adjacentTarget.id);
     if (unit.troops > 0 && updatedTarget && updatedTarget.troops > 0) {
-      if (unit.formation !== 'column' && unit.ap >= 7) {
-        unit = switchFormation(unit, 'column');
-        replaceUnit(unit);
-      }
-      const prev = previewCombat(
-        unit,
-        updatedTarget,
-        'melee',
-        units,
-        grid,
-        difficulty
-      );
-      if (prev.canExecute) {
-        const { updatedAttacker, updatedDefender, result } = executeCombat(
+      const updatedRel = getRelativeFacing(unit, updatedTarget);
+      const skipSuicidalCavCharge =
+        difficulty !== 'strategist' &&
+        unit.unitClass === 'cavalry' &&
+        (updatedTarget.unitClass === 'infantry' ||
+          updatedTarget.unitClass === 'heavy_infantry') &&
+        updatedRel === 'front' &&
+        updatedTarget.morale >= 52 &&
+        updatedTarget.troops >= 260;
+
+      if (!skipSuicidalCavCharge) {
+        const desiredMeleeFormation: Formation =
+          unit.unitClass === 'cavalry' && updatedRel !== 'rear' ? 'wedge' : 'column';
+        if (unit.formation !== desiredMeleeFormation && unit.ap >= 7) {
+          unit = switchFormation(unit, desiredMeleeFormation);
+          replaceUnit(unit);
+        }
+        const prev = previewCombat(
           unit,
           updatedTarget,
           'melee',
           units,
           grid,
-          false,
-          difficulty,
-          stage.weather
+          difficulty
         );
-        replaceUnit(updatedAttacker);
-        replaceUnit(updatedDefender);
-        combats.push(result);
-        logs.push(
-          `${unit.name}의 백병 돌격 → ${updatedTarget.name} (병력 -${result.defenderTroopsBefore - result.defenderTroopsAfter})`
-        );
-        unit = getUnit(unitId)!;
+        if (prev.canExecute) {
+          const { updatedAttacker, updatedDefender, result } = executeCombat(
+            unit,
+            updatedTarget,
+            'melee',
+            units,
+            grid,
+            false,
+            difficulty,
+            stage.weather
+          );
+          replaceUnit(updatedAttacker);
+          replaceUnit(updatedDefender);
+          combats.push(result);
+          logs.push(
+            `${unit.name}의 백병 돌격 → ${updatedTarget.name} (병력 -${result.defenderTroopsBefore - result.defenderTroopsAfter})`
+          );
+          unit = getUnit(unitId)!;
+        }
       }
     }
   } else {
@@ -367,7 +538,7 @@ export function executeSingleEnemyUnitTurn(
       }
       const volleyCost = getVolleyApCost(unit.unitClass, unit.faction);
       const rangedAction =
-        unit.ap >= volleyCost && unit.ammo >= 25 && rangeTarget.morale >= 50
+        unit.ap >= volleyCost && unit.ammo >= 25 && rangeTarget.morale >= 45
           ? 'volley'
           : 'fire';
       const prev = previewCombat(unit, rangeTarget, rangedAction, units, grid, difficulty);
@@ -391,7 +562,7 @@ export function executeSingleEnemyUnitTurn(
         unit = getUnit(unitId)!;
       }
     } else if (unit.troops > 0) {
-      const dir = getDirectionBetween(unit, nearestPlayer);
+      const dir = getDirectionBetween(unit, tacticalTarget);
       if (unit.facing !== dir && unit.ap >= 1) {
         unit = { ...unit, facing: dir, ap: unit.ap - 1 };
         replaceUnit(unit);
@@ -399,12 +570,39 @@ export function executeSingleEnemyUnitTurn(
     }
   }
 
-  const finalUnit = getUnit(unitId);
+  let finalUnit = getUnit(unitId);
   if (finalUnit && finalUnit.troops > 0) {
+    finalUnit = maybeAdoptAntiMagicSkirmish(finalUnit, units, difficulty, logs);
     replaceUnit({ ...finalUnit, actedThisTurn: true });
   }
 
   return { unitId, units, combats, logs, movedTo, movedPath };
+}
+
+/** 충전된 쿼다 마도병의 포격 마름모 안에 정지한 적 부대가 산개 대열(마방 1.65×)로 방어 전환 */
+function maybeAdoptAntiMagicSkirmish(
+  unit: Battalion,
+  allUnits: Battalion[],
+  difficulty: DifficultyMode,
+  logs: string[]
+): Battalion {
+  if (difficulty === 'strategist') return unit;
+  if (unit.unitClass === 'mage' || unit.formation === 'skirmish') return unit;
+  const cost = FORMATION_MODIFIERS.skirmish.changeApCost;
+  if (unit.ap < cost) return unit;
+
+  const threatenedByChargedMage = allUnits.some(
+    (u) =>
+      u.troops > 0 &&
+      u.faction === 'quauda' &&
+      u.unitClass === 'mage' &&
+      u.magicCharged &&
+      isInMagicRange(u, unit)
+  );
+  if (!threatenedByChargedMage) return unit;
+
+  logs.push(`🛡 ${unit.name}: 쿼다 마도 포격 경계 — [산개 대열]로 방어 전환!`);
+  return switchFormation(unit, 'skirmish');
 }
 
 function switchFormation(unit: Battalion, next: Formation): Battalion {
@@ -417,9 +615,175 @@ function switchFormation(unit: Battalion, next: Formation): Battalion {
   };
 }
 
+/** 쿼다군 요격 사격 감시 타일 집합 계산 */
+function getPlayerOverwatchKeySet(
+  units: Battalion[],
+  width: number,
+  height: number
+): Set<string> {
+  const keys = new Set<string>();
+  for (const u of units) {
+    if (u.troops <= 0 || u.faction !== 'quauda' || u.unitClass === 'mage') continue;
+    if (u.morale <= 0 || u.ammo < 1) continue;
+    if (u.ap < getFireApCost(u.unitClass, u.faction)) continue;
+    for (const t of getOverwatchTiles(u, width, height)) {
+      keys.add(coordKey(t.x, t.y));
+    }
+  }
+  return keys;
+}
+
+/** 측후방 우회·쿼다 요격 회피·사단 지휘권 유지를 고려한 최적 접근 타일 선택 */
+function selectTacticalMovePath(
+  unit: Battalion,
+  target: GridCoord,
+  engagedTargetUnit: Battalion | null,
+  reachable: Map<string, MoveNode>,
+  units: Battalion[],
+  grid: TerrainType[][],
+  maxSteps: number,
+  difficulty: DifficultyMode
+): GridCoord[] {
+  const width = grid[0]?.length ?? 0;
+  const height = grid.length;
+  const overwatchKeys = getPlayerOverwatchKeySet(units, width, height);
+  const alivePlayers = units.filter((u) => u.troops > 0 && u.faction === 'quauda');
+
+  const countPathOverwatch = (path: GridCoord[]): number => {
+    let hits = 0;
+    for (let i = 1; i < path.length; i++) {
+      if (overwatchKeys.has(coordKey(path[i].x, path[i].y))) hits++;
+    }
+    return hits;
+  };
+
+  // classic / mad_king에서 이번 턴 적 부대와 인접 교전 위치에 도달 가능한 경우 측·후방 및 비요격 타일을 우선 선택
+  if (difficulty !== 'strategist' && engagedTargetUnit) {
+    const minAttackAp =
+      unit.unitClass === 'heavy_infantry' ? 4 : 5;
+    const overwatchWeight = difficulty === 'mad_king' ? 24 : 14;
+    const auraBonus = difficulty === 'mad_king' ? 12 : 8;
+
+    let bestAttackNode: MoveNode | null = null;
+    let bestAttackScore = -9999;
+
+    for (const node of reachable.values()) {
+      const steps = node.path.length - 1;
+      if (steps < 1 || steps > maxSteps) continue;
+
+      const adjTarget =
+        manhattanDistance(node, engagedTargetUnit) === 1
+          ? engagedTargetUnit
+          : alivePlayers.find((p) => manhattanDistance(node, p) === 1);
+      if (!adjTarget) continue;
+
+      let score = adjTarget.id === engagedTargetUnit.id ? 20 : 6;
+      const remainingAp = unit.ap - node.cost;
+      if (remainingAp >= minAttackAp) {
+        score += 36;
+      }
+
+      const rel = getRelativeFacing(node, adjTarget);
+      if (rel === 'rear') score += 28;
+      else if (rel === 'side') score += 16;
+      else if (
+        unit.unitClass === 'cavalry' &&
+        (adjTarget.unitClass === 'infantry' ||
+          adjTarget.unitClass === 'heavy_infantry') &&
+        adjTarget.morale >= 50
+      ) {
+        score -= 18;
+      }
+
+      score -= countPathOverwatch(node.path) * overwatchWeight;
+
+      const cmd = findDivisionCommandStatus(
+        { ...unit, x: node.x, y: node.y },
+        units
+      );
+      if (cmd.inAura) score += auraBonus;
+
+      const terrain = grid[node.y]?.[node.x];
+      if (terrain === 'forest' || terrain === 'castle') score += 5;
+
+      score -= node.cost * 0.75;
+
+      if (score > bestAttackScore) {
+        bestAttackScore = score;
+        bestAttackNode = node;
+      }
+    }
+
+    if (bestAttackNode) {
+      return bestAttackNode.path;
+    }
+  }
+
+  const globalPath = findGlobalPathToward(unit, target, units, grid);
+  let chosenPath: GridCoord[] = [];
+
+  if (globalPath.length > 1) {
+    for (let i = Math.min(globalPath.length - 1, maxSteps); i >= 1; i--) {
+      const node = reachable.get(coordKey(globalPath[i].x, globalPath[i].y));
+      if (node) {
+        chosenPath = node.path;
+        break;
+      }
+    }
+  }
+
+  // 기본 경로가 요격 타일을 밟는 경우, 동등한 전진 거리의 안전 우회 타일 탐색
+  if (
+    difficulty !== 'strategist' &&
+    chosenPath.length > 1 &&
+    countPathOverwatch(chosenPath) > 0
+  ) {
+    const baseEnd = chosenPath[chosenPath.length - 1];
+    const baseDist = manhattanDistance(baseEnd, target);
+    let bestSafeNode: MoveNode | null = null;
+    let bestSafeScore = -9999;
+
+    for (const node of reachable.values()) {
+      const steps = node.path.length - 1;
+      if (steps < 1 || steps > maxSteps) continue;
+      const d = manhattanDistance(node, target);
+      if (d > baseDist + 1) continue;
+      const ow = countPathOverwatch(node.path);
+      const score = -d * 10 - ow * 22 - node.cost * 0.5;
+      if (ow === 0 && score > bestSafeScore) {
+        bestSafeScore = score;
+        bestSafeNode = node;
+      }
+    }
+
+    if (bestSafeNode) {
+      return bestSafeNode.path;
+    }
+  }
+
+  if (chosenPath.length <= 1) {
+    let bestNode: MoveNode | null = null;
+    let bestDist = manhattanDistance(unit, target);
+    for (const node of reachable.values()) {
+      if (node.path.length - 1 > maxSteps) continue;
+      const d = manhattanDistance(node, target);
+      if (d < bestDist) {
+        bestDist = d;
+        bestNode = node;
+      }
+    }
+    if (bestNode) {
+      chosenPath = bestNode.path;
+    }
+  }
+
+  return chosenPath;
+}
+
 function moveUnitStepwise(
   initialUnit: Battalion,
   target: GridCoord,
+  engagedTargetUnit: Battalion | null,
   allUnits: Battalion[],
   grid: TerrainType[][],
   maxSteps: number,
@@ -445,34 +809,16 @@ function moveUnitStepwise(
     return { unit, units, combats, logs, movedPath };
   }
 
-  const globalPath = findGlobalPathToward(unit, target, units, grid);
-  let chosenPath: GridCoord[] = [];
-
-  if (globalPath.length > 1) {
-    for (let i = Math.min(globalPath.length - 1, maxSteps); i >= 1; i--) {
-      const node = reachable.get(coordKey(globalPath[i].x, globalPath[i].y));
-      if (node) {
-        chosenPath = node.path;
-        break;
-      }
-    }
-  }
-
-  if (chosenPath.length <= 1) {
-    let bestNode = null;
-    let bestDist = manhattanDistance(unit, target);
-    for (const node of reachable.values()) {
-      if (node.path.length - 1 > maxSteps) continue;
-      const d = manhattanDistance(node, target);
-      if (d < bestDist) {
-        bestDist = d;
-        bestNode = node;
-      }
-    }
-    if (bestNode) {
-      chosenPath = bestNode.path;
-    }
-  }
+  const chosenPath = selectTacticalMovePath(
+    unit,
+    target,
+    engagedTargetUnit,
+    reachable,
+    units,
+    grid,
+    maxSteps,
+    difficulty
+  );
 
   if (chosenPath.length <= 1) {
     return { unit, units, combats, logs, movedPath };

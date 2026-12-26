@@ -4,7 +4,7 @@ import { createBattalion, line, parseTerrainGrid } from './helpers';
 /**
  * 제2장: 은빛 설원의 화룡
  * - 리시너 용기병(18AP·척탄 5회) + 카리우트 제3사단 + 리리나 보병대대의 동부 설원 병참 습격전
- * - 선왕 시시스 암살의 결정적 단서가 코넬 제국 보급 기지에서 발견됨
+ * - 병참기지 연쇄 폭파 과정에서 구군부 포러스파 배신자 바르가스와 발더스 카인의 암살 공모 장부 발견
  */
 const MAP_ROWS = [
   'SSSSFFFF..SSSFSS',
@@ -38,7 +38,14 @@ export const STAGE_2: StageDefinition = {
   briefingSummary:
     '라울과의 전쟁으로 피폐해진 쿼다의 빈틈을 노려 동방 2000년 대국 코넬 제국이 동부 루벨 설원에 보급 거점 4곳을 구축했다. 본대의 발을 묶고 선왕 암살 폭약의 출처를 확보하기 위해, 리시너의 장갑척탄기병지대(용기병)와 카리우트·리리나의 제3사단 기동대가 은빛 눈보라 속으로 출격한다.',
   tacticalHint:
-    '① 북방국 쿼다군은 [설원] 타일에서 적군보다 이동 AP가 1 덜 소모됩니다.\n② 아군 부대가 [병참기지(황금 텐트)] 타일에 진입하면 즉시 폭파됩니다. 모든 적과 정면승부하지 말고 치고 빠지며 4곳을 습격하세요.\n③ 리시너 용기병의 [척탄 돌격(5회)]은 반격 불가·초고화력이며, 코넬 마도병은 카리우트 기병으로 충전 전에 급습하면 일격에 처치할 수 있습니다.',
+    '① 북방국 쿼다군은 [설원] 타일에서 적군보다 이동 AP가 1 덜 소모됩니다.\n② 아군 부대가 [병참기지(황금 텐트)] 타일에 진입하면 즉시 폭파됩니다. 3번째 기지 폭파 시 적 전군에 추격 경보가 내려지니 기동로를 확보하세요.\n③ 리시너 용기병의 [척탄 돌격(5회)]은 반격 불가·초고화력이며, 코넬 마도병은 카리우트 기병으로 충전 전에 급습하면 일격에 처치할 수 있습니다.',
+  tacticalFeat: {
+    id: 's2_feat',
+    title: '설원 선견사령부 궤멸',
+    description: '코넬 동부선견 지휘대대(제르만 대령)를 격파하고 병참기지 4곳 모두 폭파',
+    type: 'kill_all_targets',
+    targetUnitIds: ['s2_c_hq'],
+  },
   victory: {
     type: 'destroy_depots',
     description: '설원 내 코넬군 병참기지 4곳 전부 습격·파괴',
@@ -276,7 +283,7 @@ export const STAGE_2: StageDefinition = {
     ),
     line(
       'kariut',
-      '남동쪽 수비대 사이에 코넬 특무마도병이 보입니다. 마력을 충전하기 전에 제3기병대로 단숨에 목을 베겠습니다. 리리나는 보병대로 적 순찰대의 발을 묶으세요!',
+      '남동쪽 수비대 사이에 코넬 특무마도병이 보입니다. 주문을 외우기 전에 제3기병대로 단숨에 목을 베겠습니다. 리리나는 보병대로 적 순찰대의 발을 묶으세요!',
       { scene: 'snowfield', side: 'left' }
     ),
     line(
@@ -303,6 +310,54 @@ export const STAGE_2: StageDefinition = {
       ],
     },
   ],
+  depotEvents: [
+    {
+      id: 's2_depot_2_clue',
+      depotsDestroyedCount: 2,
+      lines: [
+        line(
+          'lirina',
+          '사단장님! 방금 터뜨린 두 번째 보급창 탄약고에서 검은 유황 가루와 함께 낯익은 쿼다 옛 군부 인장이 찍힌 수령증이 나왔어요!',
+          { scene: 'snowfield', side: 'left', emphasis: 'dramatic' }
+        ),
+        line(
+          'risina',
+          '…이 서명은 구군부 귀족파의 바르가스 대령?! 콰이러스 쿠데타가 실패한 뒤 자취를 감췄던 포러스파 잔당이 코넬 특무마도단과 내통하고 있었던 거군요…!',
+          { scene: 'snowfield', side: 'left', emphasis: 'dramatic' }
+        ),
+      ],
+    },
+    {
+      id: 's2_depot_3_alarm',
+      depotsDestroyedCount: 3,
+      engageAllEnemies: true,
+      lines: [
+        line(
+          'officer_cornell',
+          '보급 거점이 벌써 세 곳이나 불탔다!! 특무단 기밀 문서까지 넘어가면 끝장이다—전 수비대, 진지 고수를 해제하고 쿼다 유격대를 포위 섬멸하라!!',
+          { scene: 'snowfield', side: 'right', emphasis: 'dramatic' }
+        ),
+        line(
+          'kariut',
+          '적 전군이 총추격 태세로 전환했습니다! 남은 보급 기지는 단 한 곳—포위망이 닫히기 전에 속전속결로 끝냅시다!',
+          { scene: 'snowfield', side: 'left' }
+        ),
+      ],
+    },
+  ],
+  unitDefeatEvents: [
+    {
+      id: 's2_defeat_german',
+      targetUnitId: 's2_c_hq',
+      lines: [
+        line(
+          'officer_cornell',
+          '크윽… 무릎까지 빠지는 눈밭에서 저 장갑기병들의 화력을 당해낼 수가 없다! 발더스 단장님께 쿼다의 화룡이 움직였다고 급보를 띄워라…!',
+          { scene: 'snowfield', side: 'right', emphasis: 'dramatic' }
+        ),
+      ],
+    },
+  ],
   victoryDialogue: [
     line(
       'risina',
@@ -311,17 +366,17 @@ export const STAGE_2: StageDefinition = {
     ),
     line(
       'lirina',
-      '사단장님! 불타는 중앙 텐트에서 철제 서류함을 건져냈어요! 코넬 제국 특무마도단 인장이 찍혀 있습니다!',
+      '사단장님! 마지막 본부 텐트 금고에서 철제 암호 서류함까지 온전히 건져냈어요! 코넬 제국 특무마도단 직인이 찍혀 있습니다!',
       { scene: 'snowfield', side: 'right' }
     ),
     line(
       'kariut',
-      '…이럴 수가. 읽어 보십시오, 리시너. “월명력 216년 콰이러스 병기공장 폭파 공작 완료—집행 책임: 특무마도단장 발더스 카인. 쿼다 구군부 내통자 보수 지급 필.”',
+      '…이럴 수가. 읽어 보십시오, 리시너. “월명력 216년 콰이러스 병기공장 흑염 폭파 공작 완료—집행 책임: 특무마도단장 발더스 카인. 안내역 구군부 바르가스 대령 일파 크로노스 유적 합류.”',
       { scene: 'snowfield', side: 'left', emphasis: 'dramatic' }
     ),
     line(
       'risina',
-      '…아버지(시시스 폐하)를 앗아간 그 폭발이, 라울이 아니라 코넬 특무마도단의 음모였다니…! 라울과 쿼다를 서로 싸우게 만들고 어부지리를 노린 거였군요…!',
+      '…시시스 폐하를 앗아간 그 폭발이 코넬 특무마도단과 포러스파 배신자들의 합작품이었다니…! 라울과 쿼다를 서로 피 흘리게 만들고 어부지리를 노린 거였군요!',
       { scene: 'snowfield', side: 'left', emphasis: 'dramatic' }
     ),
     line(
@@ -331,7 +386,7 @@ export const STAGE_2: StageDefinition = {
     ),
     line(
       'kariut',
-      '시블 튜어… 역시 만만치 않은 참모군요. 폐하와 크랩스 사단장님이 위험합니다. 전군, 즉시 아스틸 철교로 강행군합니다!',
+      '시블 튜어… 역시 한 치의 빈틈도 놓치지 않는 참모군요. 동부 설원에서 서남쪽 철교까지는 거리상 류더스의 제1사단이 가장 먼저 닿을 겁니다. 전군, 서쪽으로 강행군합니다!',
       { scene: 'snowfield', side: 'left' }
     ),
   ],

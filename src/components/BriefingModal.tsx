@@ -17,6 +17,12 @@ const WEATHER_LABEL: Record<string, string> = {
   fog: '안개',
 };
 
+const DIFF_BADGE_LABEL: Record<DifficultyMode, string> = {
+  strategist: '전략가 표준',
+  classic: '원작 정통 (1998)',
+  mad_king: '🔥 미치광이 왕 (극한)',
+};
+
 export const BriefingModal: React.FC<BriefingModalProps> = ({
   stage,
   difficulty,
@@ -41,8 +47,12 @@ export const BriefingModal: React.FC<BriefingModalProps> = ({
             <span className="stage-hero-badge">
               {stage.dateText} · {WEATHER_LABEL[stage.weather] ?? stage.weather}
             </span>
-            <span className="stage-hero-badge accent">
-              {difficulty === 'classic' ? '원작 정통' : '전략가 표준'}
+            <span
+              className={`stage-hero-badge ${
+                difficulty === 'mad_king' ? 'mad-king-badge' : 'accent'
+              }`}
+            >
+              {DIFF_BADGE_LABEL[difficulty]}
             </span>
           </div>
           <div className="stage-hero-bottom">
@@ -92,6 +102,16 @@ export const BriefingModal: React.FC<BriefingModalProps> = ({
             <div>{stage.defeat.description}</div>
           </div>
         </div>
+
+        {stage.tacticalFeat && (
+          <div className="feat-banner-box">
+            <div className="feat-banner-head">
+              <strong>✦ 보조 전술 특무: {stage.tacticalFeat.title}</strong>
+              <span>S/A 기준 +1턴</span>
+            </div>
+            <div className="feat-banner-desc">{stage.tacticalFeat.description}</div>
+          </div>
+        )}
 
         {/* 에스크 참모 초상화 동반 전술 지침 */}
         <div className="briefing-esk-card">

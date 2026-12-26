@@ -3147,3 +3147,414 @@
 
 
 
+
+/* ============================================================================
+ * v8 악마의 대변인 전면 보완 — 회화 1998 OVA 초상 확대 · 선왕 회상 · 양방향 전투 컷인 · 3단계 난이도 · 후일담 화첩
+ * ============================================================================ */
+
+/* 1) 회화 스테이지 1998 OVA 셀화 초상화 프레임 확대 & 선왕 시시스 회상(memory) 연출 */
+.duel-portrait-frame {
+  width: clamp(106px, 26vw, 168px);
+  height: clamp(106px, 26vw, 168px);
+  border-radius: 7px;
+  border: 2.5px solid var(--brass-mid);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 236, 178, 0.28),
+    0 10px 28px rgba(0, 0, 0, 0.78);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+}
+
+.duel-slot.active .duel-portrait-frame {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 240, 190, 0.48),
+    0 12px 30px rgba(0, 0, 0, 0.85),
+    0 0 18px rgba(232, 192, 104, 0.24);
+}
+
+.dialogue-stage-backdrop.memory-mode {
+  background: rgba(18, 13, 8, 0.84);
+}
+
+.dialogue-scene-bg.memory-bg {
+  filter: sepia(0.68) contrast(1.04) brightness(0.8);
+}
+
+.dialogue-scene-vignette.memory-vignette {
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(222, 184, 112, 0.08) 0%,
+    rgba(24, 16, 8, 0.82) 78%,
+    rgba(12, 8, 4, 0.95) 100%
+  );
+}
+
+.dialogue-memory-ribbon {
+  align-self: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(62, 44, 18, 0.92), rgba(92, 66, 26, 0.94), rgba(62, 44, 18, 0.92));
+  border: 1px solid rgba(236, 202, 126, 0.72);
+  color: #fbe6b2;
+  font-family: var(--font-serif);
+  font-size: 0.73rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  margin-bottom: 2px;
+}
+
+.duel-portrait-frame.memory-frame {
+  border-color: #dfbe78;
+  filter: sepia(0.24) contrast(1.04);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 232, 168, 0.45),
+    0 10px 26px rgba(10, 6, 2, 0.85),
+    0 0 22px rgba(226, 184, 96, 0.28);
+}
+
+.dialogue-card.memory-card {
+  border-color: #d8b56c;
+  background: linear-gradient(
+    180deg,
+    rgba(42, 31, 19, 0.96) 0%,
+    rgba(23, 17, 11, 0.98) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(242, 210, 138, 0.34),
+    0 12px 30px rgba(0, 0, 0, 0.78);
+}
+
+.dialogue-faction-tag.memory-tag {
+  background: rgba(164, 124, 48, 0.28);
+  border: 1px solid #e2be74;
+  color: #fde8b4;
+}
+
+.dialogue-text.memory-text {
+  color: #f9eed4;
+  font-style: italic;
+}
+
+@media (max-width: 420px) {
+  .duel-portrait-frame {
+    width: 104px;
+    height: 104px;
+  }
+}
+
+@media (max-height: 460px) {
+  .duel-portrait-frame {
+    width: 78px;
+    height: 78px;
+  }
+}
+
+/* 2) 전투 컷씬 전술 보정 배지 & 양방향(공격군 좌하단 / 방어군 우하단) 지휘관 컷인 */
+.cutscene-mod-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 3px;
+  max-width: 240px;
+}
+
+.cutscene-mod-chip {
+  font-size: 0.58rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+  white-space: nowrap;
+  border: 1px solid rgba(132, 158, 192, 0.45);
+  background: rgba(14, 23, 36, 0.9);
+  color: #dce8f8;
+}
+
+.cutscene-mod-chip.tone-good {
+  border-color: rgba(114, 214, 162, 0.62);
+  background: rgba(20, 68, 48, 0.55);
+  color: #a9f7cf;
+}
+
+.cutscene-mod-chip.tone-warn {
+  border-color: rgba(242, 174, 88, 0.68);
+  background: rgba(84, 42, 16, 0.58);
+  color: #ffd69c;
+}
+
+.cutscene-cutin {
+  top: auto;
+  bottom: 8px;
+  left: 8px;
+  right: auto;
+  max-width: min(88%, 450px);
+  padding: 6px 12px 6px 7px;
+  gap: 9px;
+}
+
+.cutscene-cutin.defender-right {
+  left: auto;
+  right: 8px;
+  padding: 6px 7px 6px 12px;
+  border-left: none;
+  border-right: 3.5px solid var(--brass-bright);
+  background: linear-gradient(
+    270deg,
+    rgba(11, 20, 34, 0.94) 0%,
+    rgba(18, 32, 52, 0.86) 76%,
+    rgba(11, 20, 34, 0.38) 100%
+  );
+  animation: cutinSlideRight 0.22s ease-out forwards;
+}
+
+.cutscene-cutin.defender-right.faction-quauda {
+  border-right-color: #69a7f2;
+}
+
+.cutscene-cutin.defender-right.faction-raul {
+  border-right-color: #e06c74;
+}
+
+.cutscene-cutin.defender-right.faction-cornell {
+  border-right-color: #5fd1a5;
+}
+
+@keyframes cutinSlideRight {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.cutin-portrait {
+  width: 46px;
+  height: 46px;
+}
+
+.cutin-body.right {
+  text-align: right;
+}
+
+.cutin-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cutin-name.right {
+  justify-content: flex-end;
+}
+
+.cutin-badge {
+  font-size: 0.58rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(232, 194, 106, 0.2);
+  border: 1px solid rgba(236, 204, 128, 0.55);
+  color: #ffe9ad;
+}
+
+.cutin-badge.defender {
+  background: rgba(214, 78, 86, 0.24);
+  border-color: rgba(255, 146, 152, 0.58);
+  color: #ffc5c8;
+}
+
+@media (max-width: 520px) {
+  .cutscene-mod-strip {
+    display: none;
+  }
+  .cutin-portrait {
+    width: 36px;
+    height: 36px;
+  }
+  .cutscene-cutin,
+  .cutscene-cutin.defender-right {
+    bottom: 5px;
+    max-width: 92%;
+    padding: 4px 8px;
+  }
+}
+
+/* 3) 3단계 난이도 스위치 (미치광이 왕 · 극한) & 보조 전술 특무 카드 */
+.difficulty-toggle.three-col {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.diff-pill {
+  padding: 4px 5px;
+  font-size: 0.72rem;
+}
+
+.diff-pill.mad-king.active {
+  color: #fff3dd;
+  background: linear-gradient(180deg, #8c2832 0%, #52141b 100%);
+  border-color: #f0c26e;
+  box-shadow: 0 0 10px rgba(214, 68, 82, 0.35);
+}
+
+.stage-hero-badge.mad-king-badge {
+  border-color: #f0b965;
+  background: rgba(88, 20, 28, 0.86);
+  color: #ffd9a0;
+}
+
+.feat-banner-box {
+  background: linear-gradient(90deg, rgba(52, 40, 18, 0.45), rgba(20, 29, 44, 0.75));
+  border: 1px solid rgba(218, 180, 96, 0.52);
+  border-radius: 5px;
+  padding: 7px 10px;
+  font-size: 0.76rem;
+  text-align: left;
+}
+
+.feat-banner-box.achieved {
+  border-color: #f2cc74;
+  background: linear-gradient(90deg, rgba(84, 62, 20, 0.56), rgba(24, 42, 36, 0.72));
+}
+
+.feat-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.feat-banner-head strong {
+  color: var(--brass-bright);
+  font-size: 0.77rem;
+}
+
+.feat-banner-head span {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(14, 22, 34, 0.85);
+  border: 1px solid rgba(226, 192, 112, 0.45);
+  color: #ffe7a6;
+  white-space: nowrap;
+}
+
+.feat-banner-desc {
+  color: var(--text-secondary);
+  font-size: 0.73rem;
+  line-height: 1.42;
+}
+
+/* 4) 도감 전후 행적 열람 & 캠페인 완결 전후 인물 후일담 화첩 */
+.codex-epilogue-wrap {
+  margin: 4px 0 6px;
+}
+
+.codex-epilogue-toggle {
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(44, 34, 18, 0.65);
+  border: 1px solid rgba(222, 186, 108, 0.5);
+  color: #f5da9b;
+}
+
+.codex-epilogue-box {
+  margin-top: 5px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  background: rgba(28, 22, 14, 0.72);
+  border-left: 3px solid #e5c172;
+  font-size: 0.74rem;
+  line-height: 1.52;
+  color: #f6ebd2;
+}
+
+.epilogue-chronicle-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+  margin-top: 2px;
+}
+
+.epilogue-chronicle-title {
+  font-family: var(--font-serif);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--brass-bright);
+  border-bottom: 1px solid var(--steel-line);
+  padding-bottom: 4px;
+}
+
+.epilogue-chronicle-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+  max-height: 230px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+.epilogue-char-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 6px;
+  background: var(--bg-panel-inset);
+  border: 1px solid var(--steel-line);
+}
+
+.epilogue-char-face {
+  width: 52px;
+  height: 52px;
+  border-radius: 5px;
+  border: 1.5px solid var(--brass-mid);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #0d1522;
+}
+
+.epilogue-char-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.epilogue-char-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.epilogue-char-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.epilogue-char-head strong {
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
+  color: #f6e7c2;
+}
+
+.epilogue-char-head small {
+  font-size: 0.67rem;
+  color: var(--text-muted);
+}
+
+.epilogue-char-body p {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}

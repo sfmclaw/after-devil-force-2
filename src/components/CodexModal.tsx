@@ -14,6 +14,7 @@ interface CodexModalProps {
 
 const CHARACTER_ORDER = [
   'cassis',
+  'sisis',
   'esk',
   'edius',
   'partia',
@@ -29,9 +30,11 @@ const CHARACTER_ORDER = [
   'conrat',
   'neyuf',
   'byle',
+  'enri',
   'officer_raul',
   'baldus',
   'arkas',
+  'vargas',
   'officer_cornell',
 ];
 
@@ -60,7 +63,7 @@ const CHRONICLE = [
   {
     era: '월명력 216년 초봄 (원작 프롤로그)',
     title: '시시스 선왕 폭사 사건과 카시스 9세의 귀환',
-    body: '선왕 시시스가 병기공장 시찰 중 의문의 폭발 사고로 급서하자, 종주국 라울 연합왕국은 쿼다 병합을 명분으로 대군을 일으켰다. 라울에 볼모로 유학 중이던 15세 왕자 카시스는 크랩스·라듀스 등의 구출로 귀국하여 즉위했고, 사관학교 낙제생 출신 천재 참모 에스크 건블레이드와 함께 제2차 독립전쟁을 시작했다.',
+    body: '선왕 시시스가 병기공장 시찰 중 의문의 폭발 사고로 급서하자, 종주국 라울 연합왕국은 쿼다 병합을 명분으로 대군을 일으켰다. 라울에 볼모로 유학 중이던 15세 왕자 카시스는 크랩스·라듀스 등의 구출로 귀국하여 즉위했고, 망국 이에루나 출신의 천재 참모 에스크 건블레이드와 함께 제2차 독립전쟁을 시작했다.',
   },
   {
     era: '월명력 216년 봄~겨울 (원작 1~7장)',
@@ -70,7 +73,7 @@ const CHRONICLE = [
   {
     era: '월명력 217년 초봄~초겨울 (본편 제1~5장)',
     title: '《철의 요람과 북방의 검》 — 완전 독립을 향한 5대 전역',
-    body: '콰이러스 승리 반년 뒤, 남부 벨츠성 재공략(1장)으로 반격의 포문을 연 쿼다는 동방 2000년 대국 코넬 제국의 은밀한 개입을 포착한다. 루벨 설원 보급선 유격(2장), 아스틸 철교 폭우 방어전(3장), 크로노스 고대 유적에서 선왕 암살 흑막 발더스 카인 격멸(4장)을 거쳐, 아크로디아 관문 대평원 삼국 회전(최종장)에서 완전 자주 독립을 쟁취한다.',
+    body: '콰이러스 승리 반년 뒤, 남부 벨츠성 재공략(1장)으로 반격의 포문을 연 쿼다는 동방 2000년 대국 코넬 제국과 구군부 포러스파 잔당(바르가스)의 암살 공모를 포착한다. 루벨 설원 보급선 유격(2장), 아스틸 철교 폭우 방어전(3장), 크로노스 고대 유적에서 흑막 발더스 카인 격멸(4장)을 거쳐, 아크로디아 관문 대평원 삼국 회전(최종장)에서 완전 자주 독립을 쟁취한다.',
   },
 ];
 
@@ -78,6 +81,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
   const [tab, setTab] = useState<'characters' | 'tactics' | 'chronicle'>('characters');
   const [factionFilter, setFactionFilter] = useState<'all' | Faction>('all');
   const [selectedId, setSelectedId] = useState<string>('cassis');
+  const [showEpilogueNote, setShowEpilogueNote] = useState(false);
 
   const filteredChars = useMemo(() => {
     return CHARACTER_ORDER.map((id) => CHARACTERS[id]).filter(
@@ -110,7 +114,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
           <div>
             <h2 className="sheet-title">📚 아대륙 훠리스 군사 연감 & 인물 도감</h2>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-              원작 《애프터 데빌포스》(1998) 고증 20인 지휘관 원화 · 5대 병과/진형 · 공식 연대기
+              원작 《애프터 데빌포스》(1998) 고증 23인 OVA 셀화 초상 · 5대 병과/진형 · 공식 연대기
             </div>
           </div>
           <button
@@ -132,7 +136,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
             className={`codex-tab ${tab === 'characters' ? 'active' : ''}`}
             onClick={() => setTab('characters')}
           >
-            인물 도감 (20인)
+            인물 도감 (23인)
           </button>
           <button
             id="btn-codex-tab-tactics"
@@ -154,17 +158,17 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
           </button>
         </div>
 
-        {/* 탭 1: 20인 인물 도감 */}
+        {/* 탭 1: 23인 인물 도감 */}
         {tab === 'characters' && (
           <div className="codex-char-layout">
             {/* 진영 필터 */}
             <div className="codex-filter-row">
               {(
                 [
-                  { id: 'all', label: '전체 (20)' },
-                  { id: 'quauda', label: '쿼다 왕국 (12)' },
-                  { id: 'raul', label: '라울 연합 (5)' },
-                  { id: 'cornell', label: '코넬 제국 (3)' },
+                  { id: 'all', label: '전체 (23)' },
+                  { id: 'quauda', label: '쿼다 왕국 (13)' },
+                  { id: 'raul', label: '라울 연합 (6)' },
+                  { id: 'cornell', label: '코넬 제국 (4)' },
                 ] as const
               ).map((f) => (
                 <button
@@ -204,6 +208,20 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
                   <div className="codex-detail-shout">“{sampleShout}”</div>
                 )}
 
+                {selected.epilogue && (
+                  <div className="codex-epilogue-wrap">
+                    <button
+                      className="codex-epilogue-toggle"
+                      onClick={() => setShowEpilogueNote((v) => !v)}
+                    >
+                      {showEpilogueNote ? '📜 전후 기록 접기 ▲' : '📜 전후 행적 기록 열람 ▼'}
+                    </button>
+                    {showEpilogueNote && (
+                      <div className="codex-epilogue-box">{selected.epilogue}</div>
+                    )}
+                  </div>
+                )}
+
                 <div className="codex-mini-matrices tabular">
                   <div className="codex-mini-box div">
                     <span>사단 지휘력</span>
@@ -231,7 +249,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
               </div>
             </div>
 
-            {/* 20인 초상화 그리드 갤러리 */}
+            {/* 23인 초상화 그리드 갤러리 */}
             <div className="codex-grid">
               {filteredChars.map((ch) => {
                 const isSel = ch.id === selected.id;
@@ -282,9 +300,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
                       ))}
                     </div>
                     <div className="codex-unit-card-desc">
-                      {cls === 'infantry' && '전천후 주력 · 사격 AP 쿼다 5 / 타국 6 · 사기 내성 우수'}
-                      {cls === 'heavy_infantry' && '백병 최강 · 저사기 버팀 우수 · 성채/철교 방어의 핵심'}
-                      {cls === 'cavalry' && '좌우 사격 · 마도병 암살 특화 · 보병 후방 백병 면제'}
+                      {cls === 'infantry' && '전천후 주력 · 사격 AP 쿼다 5 / 타국 6 · 건재 시 기병 정면 돌격 저지'}
+                      {cls === 'heavy_infantry' && '백병 최강 · 저사기 버팀 우수 · 성채/철교 방어 및 강반격의 핵심'}
+                      {cls === 'cavalry' && '좌우 사격 · 마도병·측후방 기습 특화 · 건재한 보병 정면 돌격 불리'}
                       {cls === 'dragoon' && '18AP 고속 기동 · 척탄 5회(반격 불가) · 3연속 돌격'}
                       {cls === 'mage' && '1턴 충전 · 전방 6칸 마름모 광역 포격 · 산개 진형으로 대응'}
                     </div>
@@ -353,8 +371,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
             </table>
 
             <div className="codex-tip-box">
-              <b>★ 성채 탄약 보급 규칙:</b> 아군 대대가 <b>성채(Castle)</b> 타일 위에서 다음 턴을 맞이하면
-              탄약이 <b>+20발</b> 자동 보급되고 사기가 <b>+4</b> 추가 회복됩니다.
+              <b>★ 성채 보급 & 패주 수습 규칙:</b> 아군 대대가 <b>성채(Castle)</b> 타일 위에서 다음 턴을 맞이하면
+              탄약이 <b>+20발</b> 자동 보급되고 사기가 추가 회복되며, 사기 0 패주 대대도 사단 직영(3칸)이나 성채 안에서 다시 전열을 수습할 수 있습니다.
             </div>
           </div>
         )}

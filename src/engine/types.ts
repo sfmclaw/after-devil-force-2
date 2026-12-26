@@ -41,7 +41,7 @@ export type CombatActionType =
   | 'grenade'
   | 'magic';
 
-export type DifficultyMode = 'classic' | 'strategist';
+export type DifficultyMode = 'strategist' | 'classic' | 'mad_king';
 
 export type StageGrade = 'S' | 'A' | 'B' | 'C';
 
@@ -214,6 +214,8 @@ export interface CombatResult {
   terrain: TerrainType;
   weather: WeatherType;
   shoutText?: string | null;
+  defenderShoutText?: string | null;
+  modifiers?: CombatModifierTag[];
 }
 
 export interface DialogueLine {
@@ -227,8 +229,8 @@ export interface DialogueLine {
   side?: 'left' | 'right';
   /** 대화 배경 일러스트 */
   scene?: EventSceneId;
-  /** 강조 연출 */
-  emphasis?: 'normal' | 'dramatic';
+  /** 강조 연출 ('memory'는 선왕 회상 등 아카이브 세피아 연출) */
+  emphasis?: 'normal' | 'dramatic' | 'memory';
 }
 
 export interface SpecialEncounter {
@@ -249,6 +251,29 @@ export interface TurnDialogueEvent {
   id: string;
   turn: number;
   lines: DialogueLine[];
+}
+
+export interface UnitDefeatEvent {
+  id: string;
+  targetUnitId: string;
+  lines: DialogueLine[];
+}
+
+export interface DepotDestroyEvent {
+  id: string;
+  depotsDestroyedCount: number;
+  engageAllEnemies?: boolean;
+  lines: DialogueLine[];
+}
+
+export interface StageTacticalFeat {
+  id: string;
+  title: string;
+  description: string;
+  type: 'kill_all_targets' | 'under_turns_max_loss';
+  targetUnitIds?: string[];
+  maxTurns?: number;
+  maxLosses?: number;
 }
 
 export interface StageVictoryCondition {
@@ -294,6 +319,7 @@ export interface StageDefinition {
   grid: TerrainType[][];
   briefingSummary: string;
   tacticalHint: string;
+  tacticalFeat?: StageTacticalFeat;
   victory: StageVictoryCondition;
   defeat: StageDefeatCondition;
   initialUnits: Battalion[];
@@ -302,6 +328,8 @@ export interface StageDefinition {
   defeatDialogue: DialogueLine[];
   reinforcements: ReinforcementEvent[];
   turnEvents?: TurnDialogueEvent[];
+  unitDefeatEvents?: UnitDefeatEvent[];
+  depotEvents?: DepotDestroyEvent[];
   specialEncounters: SpecialEncounter[];
 }
 
@@ -362,6 +390,8 @@ export interface GameState {
   triggeredEncounters: string[];
   triggeredReinforcements: number[];
   triggeredTurnEvents: string[];
+  triggeredUnitDefeatEvents?: string[];
+  triggeredDepotEvents?: string[];
   activeDialogue: DialogueLine[] | null;
   dialogueAfterAction:
     | 'none'
@@ -375,7 +405,9 @@ export interface GameState {
   battleLog: string[];
   clearedStages: number[];
   stageGrades: Record<number, StageGrade>;
+  stageFeats?: Record<number, boolean>;
   lastClearGrade: StageGrade | null;
+  lastFeatAchieved?: boolean;
   settings: TacticalSettings;
   resultMessage: string;
 }

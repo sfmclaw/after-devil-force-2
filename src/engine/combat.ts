@@ -1,4 +1,7 @@
-import { getBattleShout } from '../data/characters';
+import {
+  getBattleShout,
+  getDefenderReactionShout,
+} from '../data/characters';
 import { calculateEffectiveStats, manhattanDistance } from './commandAura';
 import {
   DIRECTION_VECTORS,
@@ -324,11 +327,35 @@ export function previewCombat(
   const flankingBonus =
     relativeFacing === 'rear' ? 1.45 : relativeFacing === 'side' ? 1.25 : 1.0;
 
-  // 난이도 보정 (전략가 모드에서는 적군 화력 0.84×, 원작 정통 모드는 1.0×)
+  // 3단계 난이도 보정 (전략가 표준: 적 화력 0.84× / 원작 정통: 1.00× / 미치광이 왕 극한: 적 화력 1.15× · 사기 결속 0.88×)
   const diffAtkMult =
-    difficulty === 'strategist' && attacker.faction !== 'quauda' ? 0.84 : 1.0;
+    attacker.faction !== 'quauda'
+      ? difficulty === 'strategist'
+        ? 0.84
+        : difficulty === 'mad_king'
+          ? 1.15
+          : 1.0
+      : 1.0;
   const diffCounterMult =
-    difficulty === 'strategist' && defender.faction !== 'quauda' ? 0.85 : 1.0;
+    defender.faction !== 'quauda'
+      ? difficulty === 'strategist'
+        ? 0.85
+        : difficulty === 'mad_king'
+          ? 1.14
+          : 1.0
+      : 1.0;
+  const diffEnemyMoraleResist =
+    defender.faction !== 'quauda'
+      ? difficulty === 'strategist'
+        ? 1.06
+        : difficulty === 'mad_king'
+          ? 0.88
+          : 1.0
+      : 1.0;
+
+  // 원작 고증: 병력이 월등히 앞설 때(1.6배 이상) 압도 보정
+  const outnumberBonus =
+    defender.troops > 0 && attacker.troops >= defender.troops * 1.6 ? 1.12 : 1.0;
 
   let defTroopLoss = 0;
   let defMoraleLoss = 0;
@@ -338,6 +365,15 @@ export function previewCombat(
 
   const defenderIsFragileMage =
     defender.unitClass === 'mage' && defender.maxTroops <= 60;
+
+  // 원작 고증: 사기가 건재한(>=50) 보병/중보병 정면에 기병이 무모하게 백병 돌격할 때의 불리함
+  const isCavFrontalVsSteadyInf =
+    actionType === 'melee' &&
+    attacker.unitClass === 'cavalry' &&
+    (defender.unitClass === 'infantry' ||
+      defender.unitClass === 'heavy_infantry') &&
+    relativeFacing === 'front' &&
+    defender.morale >= 50;
 
   if (actionType === 'fire' || actionType === 'volley') {
     const isVolley = actionType === 'volley';
@@ -349,6 +385,7 @@ export function previewCombat(
       (0.55 + 0.45 * atkMoraleRatio) *
       Math.sqrt(attacker.troops / 700) *
       rangeFalloff *
+      outnumberBonus *
       diffAtkMult;
 
     const defPower = Math.max(
@@ -365,7 +402,8 @@ export function previewCombat(
       baseMoraleDmg *
         ratio *
         defSpec.fireMoraleVulnerability *
-        defForm.moraleDamageMult
+        defForm.moraleDamageMult *
+        diffEnemyMoraleResist
     );
   } else if (actionType === 'melee') {
     const atkPower =
@@ -374,6 +412,7 @@ export function previewCombat(
       atkSpec.meleePower *
       atkMoraleFactor *
       (attacker.troops / 650) *
+      outnumberBonus *
       diffAtkMult;
 
     const defPower = Math.max(
@@ -396,17 +435,26 @@ export function previewCombat(
       attacker.unitClass === 'cavalry' &&
       (defender.unitClass === 'infantry' || defender.unitClass === 'heavy_infantry') &&
       relativeFacing === 'front'
-        ? 0.82
+        ? isCavFrontalVsSteadyInf
+          ? 0.76
+          : 0.85
         : 1.0;
 
     const ratio =
       (atkPower / defPower) * flankingBonus * lowMoraleCrush * cavVsInfPenalty;
     defTroopLoss = Math.round(165 * ratio);
-    defMoraleLoss = Math.round(
-      (attacker.troops > defender.troops * 1.35 ? 14 : 7) *
-        Math.min(2.0, ratio) *
-        defForm.moraleDamageMult
-    );
+
+    if (isCavFrontalVsSteadyInf) {
+      // 원작 고증: 건재한 보병 정면에 기병 돌격 시 보병 사기는 1~3밖에 깎이지 않음
+      defMoraleLoss = Math.min(3, Math.max(1, Math.round(ratio * 2)));
+    } else {
+      defMoraleLoss = Math.round(
+        (attacker.troops > defender.troops * 1.35 ? 14 : 7) *
+          Math.min(2.0, ratio) *
+          defForm.moraleDamageMult *
+          diffEnemyMoraleResist
+      );
+    }
 
     const remainingDefTroops = Math.max(0, defender.troops - defTroopLoss);
     if (
@@ -429,10 +477,14 @@ export function previewCombat(
       atkMoraleLoss = Math.round(5 * counterRatio * sideCounterPenalty);
 
       if (attacker.unitClass === 'cavalry' && defender.unitClass === 'infantry') {
-        atkTroopLoss = Math.round(atkTroopLoss * 1.28);
+        atkTroopLoss = Math.round(
+          atkTroopLoss * (isCavFrontalVsSteadyInf ? 1.38 : 1.25)
+        );
       }
       if (defender.unitClass === 'heavy_infantry') {
-        atkTroopLoss = Math.round(atkTroopLoss * 1.22);
+        atkTroopLoss = Math.round(
+          atkTroopLoss * (isCavFrontalVsSteadyInf ? 1.35 : 1.24)
+        );
       }
     }
   } else if (actionType === 'grenade') {
@@ -450,7 +502,9 @@ export function previewCombat(
     );
     const ratio = (atkPower / defPower) * flankingBonus * lowMoraleBonus;
     defTroopLoss = Math.round(310 * ratio);
-    defMoraleLoss = Math.round(48 * ratio * defForm.moraleDamageMult);
+    defMoraleLoss = Math.round(
+      48 * ratio * defForm.moraleDamageMult * diffEnemyMoraleResist
+    );
     canCounter = false;
   } else if (actionType === 'magic') {
     const atkPower =
@@ -461,7 +515,9 @@ export function previewCombat(
     );
     const ratio = atkPower / defPower;
     defTroopLoss = Math.round(360 * ratio);
-    defMoraleLoss = Math.round(82 * ratio * defForm.moraleDamageMult);
+    defMoraleLoss = Math.round(
+      82 * ratio * defForm.moraleDamageMult * diffEnemyMoraleResist
+    );
     canCounter = false;
   }
 
@@ -505,6 +561,19 @@ export function previewCombat(
       label: defender.morale <= 0 ? '적 와해 2.85×' : defender.morale < 25 ? '적 저사기 2.05×' : '적 사기저하 1.45×',
       tone: 'good',
     });
+  }
+  if (isCavFrontalVsSteadyInf) {
+    modifiers.push({ label: '기병 정면돌격 불리', tone: 'warn' });
+  } else if (
+    actionType === 'melee' &&
+    defender.unitClass === 'heavy_infantry' &&
+    defender.morale >= 55 &&
+    relativeFacing === 'front'
+  ) {
+    modifiers.push({ label: '적 중보병 강반격', tone: 'warn' });
+  }
+  if (outnumberBonus > 1.0 && !defenderIsFragileMage) {
+    modifiers.push({ label: '병력 압도 1.12×', tone: 'good' });
   }
   if (defenderIsFragileMage) {
     modifiers.push({ label: '마도병 즉각 섬멸', tone: 'good' });
@@ -599,7 +668,19 @@ export function executeCombat(
     aiBehavior: defender.faction !== 'quauda' ? 'engaged' : defender.aiBehavior,
   };
 
+  const counterOccurred =
+    preview.canCounter && preview.estimatedAttackerTroopLoss > 0;
+  const defenderDestroyed = defTroopsAfter <= 0;
+
   const shoutText = getBattleShout(attacker.commanderId, actionType, isOverwatch);
+  const defenderShoutText = getDefenderReactionShout({
+    commanderId: defender.commanderId,
+    relativeFacing: preview.relativeFacing,
+    defenderDestroyed,
+    defenderMoraleBefore: defender.morale,
+    defenderMoraleAfter: defMoraleAfter,
+    counterOccurred,
+  });
 
   const result: CombatResult = {
     id: `combat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -628,12 +709,14 @@ export function executeCombat(
     defenderMoraleBefore: defender.morale,
     defenderMoraleAfter: defMoraleAfter,
     relativeFacing: preview.relativeFacing,
-    defenderDestroyed: defTroopsAfter <= 0,
+    defenderDestroyed,
     attackerDestroyed: atkTroopsAfter <= 0,
-    counterOccurred: preview.canCounter && preview.estimatedAttackerTroopLoss > 0,
+    counterOccurred,
     terrain: grid[defender.y]?.[defender.x] ?? 'plain',
     weather,
     shoutText,
+    defenderShoutText,
+    modifiers: preview.modifiers,
   };
 
   return { updatedAttacker, updatedDefender, result };

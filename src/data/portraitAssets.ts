@@ -1,4 +1,4 @@
-// 20인 전 캐릭터 1998년 OVA 셀 셰이딩 512px HD 초상화 (.webp)
+// 23인 전 캐릭터 1998년 컴파일/OVA 셀 셰이딩 512px HD 초상화 (.webp)
 import cassisPortrait from '../assets/portraits/cassis.webp';
 import eskPortrait from '../assets/portraits/esk.webp';
 import ediusPortrait from '../assets/portraits/edius.webp';
@@ -10,14 +10,17 @@ import radusPortrait from '../assets/portraits/radus.webp';
 import krebsPortrait from '../assets/portraits/krebs.webp';
 import gerdaPortrait from '../assets/portraits/gerda.webp';
 import lirinaPortrait from '../assets/portraits/lirina.webp';
+import sisisPortrait from '../assets/portraits/sisis.webp';
 import officerQuaudaPortrait from '../assets/portraits/officer_quauda.webp';
 import siblePortrait from '../assets/portraits/sible.webp';
 import conratPortrait from '../assets/portraits/conrat.webp';
 import neyufPortrait from '../assets/portraits/neyuf.webp';
 import bylePortrait from '../assets/portraits/byle.webp';
+import enriPortrait from '../assets/portraits/enri.webp';
 import officerRaulPortrait from '../assets/portraits/officer_raul.webp';
 import baldusPortrait from '../assets/portraits/baldus.webp';
 import arkasPortrait from '../assets/portraits/arkas.webp';
+import vargasPortrait from '../assets/portraits/vargas.webp';
 import officerCornellPortrait from '../assets/portraits/officer_cornell.webp';
 
 // 1998년 OVA 수채화·유화풍 고화질 타이틀 · 양피지 고지도 · 6종 이벤트/컷씬 배경 (.webp)
@@ -50,14 +53,17 @@ export const PORTRAIT_URLS: Record<string, string> = {
   krebs: krebsPortrait,
   gerda: gerdaPortrait,
   lirina: lirinaPortrait,
+  sisis: sisisPortrait,
   officer_quauda: officerQuaudaPortrait,
   sible: siblePortrait,
   conrat: conratPortrait,
   neyuf: neyufPortrait,
   byle: bylePortrait,
+  enri: enriPortrait,
   officer_raul: officerRaulPortrait,
   baldus: baldusPortrait,
   arkas: arkasPortrait,
+  vargas: vargasPortrait,
   officer_cornell: officerCornellPortrait,
 };
 

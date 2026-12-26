@@ -7,6 +7,7 @@ import type { DifficultyMode, SaveSlotData, StageGrade } from '../engine/types';
 interface TitleScreenProps {
   clearedStages: number[];
   stageGrades: Record<number, StageGrade>;
+  stageFeats?: Record<number, boolean>;
   saveSlots: Record<string, SaveSlotData>;
   difficulty: DifficultyMode;
   soundEnabled: boolean;
@@ -30,9 +31,19 @@ const CAST_PREVIEW = [
   { id: 'radus', name: '라듀스' },
 ];
 
+const DIFFICULTY_DESC: Record<DifficultyMode, string> = {
+  strategist:
+    '적 화력 16% 완화 · 아군 사기 회복 +3으로 서사와 전술을 쾌적하게 즐깁니다.',
+  classic:
+    '1998년 원작 그대로의 적 화력과 제병협동 AI, 사기 0 수습 규칙이 적용됩니다.',
+  mad_king:
+    '적 정예 사기 +10 · 화력 1.15× · 측후방 포위·요격 회피 AI가 작동하는 극한 모드입니다.',
+};
+
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   clearedStages,
   stageGrades,
+  stageFeats = {},
   saveSlots,
   difficulty,
   soundEnabled,
@@ -103,29 +114,32 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </button>
         </div>
 
-        {/* 난이도 선택 스위치 */}
+        {/* 3단계 난이도 선택 스위치 */}
         <div className="difficulty-box">
-          <div className="difficulty-toggle" role="group" aria-label="난이도 선택">
-            <button
-              id="btn-diff-classic"
-              className={`diff-pill ${difficulty === 'classic' ? 'active' : ''}`}
-              onClick={() => onChangeDifficulty('classic')}
-            >
-              원작 정통 (1998)
-            </button>
+          <div className="difficulty-toggle three-col" role="group" aria-label="난이도 선택">
             <button
               id="btn-diff-strategist"
               className={`diff-pill ${difficulty === 'strategist' ? 'active' : ''}`}
               onClick={() => onChangeDifficulty('strategist')}
             >
-              전략가 표준 (완화)
+              전략가 표준
+            </button>
+            <button
+              id="btn-diff-classic"
+              className={`diff-pill ${difficulty === 'classic' ? 'active' : ''}`}
+              onClick={() => onChangeDifficulty('classic')}
+            >
+              원작 정통
+            </button>
+            <button
+              id="btn-diff-mad-king"
+              className={`diff-pill mad-king ${difficulty === 'mad_king' ? 'active' : ''}`}
+              onClick={() => onChangeDifficulty('mad_king')}
+            >
+              미치광이 왕
             </button>
           </div>
-          <div className="difficulty-desc">
-            {difficulty === 'classic'
-              ? '원작 그대로의 가혹한 적 화력과 치밀한 지휘권 운용을 요구합니다.'
-              : '적 화력 16% 완화 · 아군 사기 회복 +3으로 서사를 쾌적하게 즐깁니다.'}
-          </div>
+          <div className="difficulty-desc">{DIFFICULTY_DESC[difficulty]}</div>
         </div>
 
         {(autoSave || totalSavedCount > 0) && (
@@ -166,6 +180,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             {CAMPAIGN_STAGES.map((st) => {
               const isCleared = clearedStages.includes(st.id);
               const grade = stageGrades[st.id];
+              const featDone = Boolean(stageFeats[st.id]);
               return (
                 <button
                   key={st.id}
@@ -174,7 +189,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   onClick={() => onStartStage(st.id)}
                   title={`${st.chapterLabel}: ${st.title}`}
                 >
-                  <span>{st.id}장</span>
+                  <span>
+                    {st.id}장{featDone ? '✦' : ''}
+                  </span>
                   <span style={{ fontSize: '0.62rem' }}>
                     {grade ? `★${grade}` : isCleared ? '★완료' : '출격'}
                   </span>

@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { getBattleShout } from '../src/data/characters';
 import { createBattalion, parseTerrainGrid } from '../src/data/stages/helpers';
 import { STAGE_1 } from '../src/data/stages/stage1';
+import { STAGE_2 } from '../src/data/stages/stage2';
 import { STAGE_3 } from '../src/data/stages/stage3';
-import { executeSingleEnemyUnitTurn } from '../src/engine/ai';
+import {
+  executeSingleEnemyUnitTurn,
+  selectNextEnemyActor,
+} from '../src/engine/ai';
 import {
   executeCombat,
   findOverwatchShooter,
@@ -27,6 +31,7 @@ import {
   computeStageGrade,
   DEFAULT_SETTINGS,
   deleteSaveSlot,
+  evaluateTacticalFeat,
   findFreeSpawnCoord,
   initStageState,
   loadSavedSettings,
@@ -808,11 +813,13 @@ describe('원작 핵심 전술 규칙 및 고도화 엔진 검증', () => {
       bossUnit.id,
       'melee'
     );
+    const matchingDefeatLines =
+      STAGE_1.unitDefeatEvents?.find((ev) => ev.targetUnitId === bossUnit.id)?.lines ?? [];
     expect(after.dialogueAfterAction).toBe('stage_clear');
     expect(after.activeDialogue).not.toBeNull();
-    // 특수 교전 대사 + 스테이지 승리 대사가 모두 보존되어야 함
+    // 특수 교전 대사 + 지휘관 격파 대사 + 스테이지 승리 대사가 모두 순서대로 보존되어야 함
     expect(after.activeDialogue!.length).toBe(
-      enc.lines.length + STAGE_1.victoryDialogue.length
+      enc.lines.length + matchingDefeatLines.length + STAGE_1.victoryDialogue.length
     );
     expect(after.activeDialogue![0].text).toBe(enc.lines[0].text);
     expect(
@@ -841,14 +848,14 @@ describe('원작 핵심 전술 규칙 및 고도화 엔진 검증', () => {
     try {
       saveSettings({
         ...DEFAULT_SETTINGS,
-        difficulty: 'strategist',
+        difficulty: 'mad_king',
         bgmVolume: 0.8,
         graphicsQuality: 'standard',
         cameraPitch: 'birdseye',
         soundEnabled: false,
       });
       const loaded = loadSavedSettings();
-      expect(loaded.difficulty).toBe('strategist');
+      expect(loaded.difficulty).toBe('mad_king');
       expect(loaded.bgmVolume).toBe(0.8);
       expect(loaded.graphicsQuality).toBe('standard');
       expect(loaded.cameraPitch).toBe('birdseye');
@@ -871,5 +878,296 @@ describe('원작 핵심 전술 규칙 및 고도화 엔진 검증', () => {
         writable: true,
       });
     }
+  });
+
+  it('v8: 3단계 난이도(strategist < classic < mad_king) 화력·초기 사기 보정 및 방어군 응전 컷인 대사가 작동한다', () => {
+    const grid = parseTerrainGrid(['...', '...', '...']);
+    const enemy = createBattalion({
+      id: 'e_mk',
+      name: '라울 정예',
+      commanderId: 'byle',
+      faction: 'raul',
+      divisionId: 'r1',
+      divisionName: '라울',
+      unitClass: 'infantry',
+      x: 1,
+      y: 1,
+      facing: 'W',
+      troops: 900,
+    });
+    const ally = createBattalion({
+      id: 'a_mk',
+      name: '쿼다 보병',
+      commanderId: 'ryudas',
+      faction: 'quauda',
+      divisionId: 'q1',
+      divisionName: '쿼다',
+      unitClass: 'infantry',
+      x: 0,
+      y: 1,
+      facing: 'E',
+      troops: 900,
+    });
+
+    const strat = previewCombat(enemy, ally, 'volley', [enemy, ally], grid, 'strategist');
+    const classic = previewCombat(enemy, ally, 'volley', [enemy, ally], grid, 'classic');
+    const madKing = previewCombat(enemy, ally, 'volley', [enemy, ally], grid, 'mad_king');
+
+    expect(strat.estimatedDefenderTroopLoss).toBeLessThan(classic.estimatedDefenderTroopLoss);
+    expect(classic.estimatedDefenderTroopLoss).toBeLessThan(madKing.estimatedDefenderTroopLoss);
+
+    // 미치광이 왕 난이도 스테이지 초기화 시 적군 사기 +10 부여 확인
+    const classicSt = initStageState(STAGE_1, { ...DEFAULT_SETTINGS, difficulty: 'classic' }, [], true);
+    const madSt = initStageState(STAGE_1, { ...DEFAULT_SETTINGS, difficulty: 'mad_king' }, [], true);
+    const enemyClassic = classicSt.units.find((u) => u.faction !== 'quauda')!;
+    const enemyMad = madSt.units.find((u) => u.id === enemyClassic.id)!;
+    expect(enemyMad.morale).toBe(enemyClassic.morale + 10);
+
+    // 전투 실행 시 방어군 응전/반격 컷인 대사(defenderShoutText)와 전술 보정 배지(modifiers) 포함
+    const { result } = executeCombat(enemy, ally, 'melee', [enemy, ally], grid, false, 'mad_king');
+    expect(result.shoutText).toBeTruthy();
+    expect(result.defenderShoutText).toBeTruthy();
+    expect(result.modifiers && result.modifiers.length).toBeGreaterThan(0);
+  });
+
+  it('v8: 원작 고증 — 건재한(사기 >= 50) 보병 정면에 기병이 무모하게 백병 돌격하면 사기 피해가 1~3으로 제한되고 경고 배지가 뜬다', () => {
+    const grid = parseTerrainGrid(['...', '...', '...']);
+    const cav = createBattalion({
+      id: 'cav_f',
+      name: '기병대',
+      commanderId: 'kariut',
+      faction: 'quauda',
+      divisionId: 'q3',
+      divisionName: '3사단',
+      isDivisionHQ: true,
+      unitClass: 'cavalry',
+      x: 0,
+      y: 1,
+      facing: 'E',
+      troops: 800,
+    });
+    const steadyInf = createBattalion({
+      id: 'inf_f',
+      name: '건재한 보병',
+      commanderId: 'officer_raul',
+      faction: 'raul',
+      divisionId: 'r1',
+      divisionName: '라울',
+      unitClass: 'infantry',
+      x: 1,
+      y: 1,
+      facing: 'W',
+      troops: 850,
+      morale: 85,
+    });
+
+    const frontalPrev = previewCombat(cav, steadyInf, 'melee', [cav, steadyInf], grid);
+    expect(frontalPrev.relativeFacing).toBe('front');
+    expect(frontalPrev.estimatedDefenderMoraleLoss).toBeLessThanOrEqual(3);
+    expect(frontalPrev.modifiers.some((m) => m.label.includes('기병 정면돌격 불리'))).toBe(true);
+  });
+
+  it('v8: 제병협동 AI 스케줄러(selectNextEnemyActor) 및 충전 마도병 경계 산개 대열 전환, 사기 0 패주 수습 규칙 검증', () => {
+    const heavyShock = createBattalion({
+      id: 'e_hvy',
+      name: '적 중보병',
+      commanderId: 'byle',
+      faction: 'raul',
+      divisionId: 'r1',
+      divisionName: '라울',
+      unitClass: 'heavy_infantry',
+      x: 6,
+      y: 4,
+      facing: 'W',
+      troops: 950,
+    });
+    const rifleOpener = createBattalion({
+      id: 'e_inf',
+      name: '적 사격보병',
+      commanderId: 'sible',
+      faction: 'raul',
+      divisionId: 'r1',
+      divisionName: '라울',
+      unitClass: 'infantry',
+      x: 6,
+      y: 5,
+      facing: 'W',
+      troops: 850,
+    });
+    const chargedMage = createBattalion({
+      id: 'e_mage',
+      name: '충전 마도병',
+      commanderId: 'enri',
+      faction: 'raul',
+      divisionId: 'r1',
+      divisionName: '라울',
+      unitClass: 'mage',
+      x: 7,
+      y: 5,
+      facing: 'W',
+      troops: 30,
+      magicCharged: true,
+    });
+    const player = createBattalion({
+      id: 'q_target',
+      name: '쿼다 전열',
+      commanderId: 'krebs',
+      faction: 'quauda',
+      divisionId: 'q4',
+      divisionName: '4사단',
+      isDivisionHQ: true,
+      unitClass: 'heavy_infantry',
+      x: 5,
+      y: 5,
+      facing: 'E',
+      troops: 860,
+    });
+
+    // 배열 순서가 중보병 -> 보병 -> 충전마도병이어도 충전마도병(1순위) -> 사격보병(2순위) -> 중보병(4순위) 순으로 행동
+    expect(selectNextEnemyActor([heavyShock, rifleOpener, chargedMage, player])?.id).toBe('e_mage');
+    expect(
+      selectNextEnemyActor([
+        heavyShock,
+        rifleOpener,
+        { ...chargedMage, actedThisTurn: true },
+        player,
+      ])?.id
+    ).toBe('e_inf');
+
+    // 아군 마도병이 충전 중일 때 사거리 내에 정지한 적 부대가 산개 대열로 자동 전환하는지 확인
+    const grid = parseTerrainGrid(Array.from({ length: 8 }, () => '.'.repeat(10)));
+    const chargedPlayerMage = createBattalion({
+      id: 'q_gerda',
+      name: '게르다 마도단',
+      commanderId: 'gerda',
+      faction: 'quauda',
+      divisionId: 'qm',
+      divisionName: '마도단',
+      unitClass: 'mage',
+      x: 1,
+      y: 4,
+      facing: 'E',
+      troops: 30,
+      magicCharged: true,
+    });
+    const threatenedGuard = createBattalion({
+      id: 'e_guard',
+      name: '경계 보병',
+      commanderId: 'officer_raul',
+      faction: 'raul',
+      divisionId: 'rg',
+      divisionName: '수비대',
+      unitClass: 'infantry',
+      x: 5,
+      y: 4, // 게르다 전방 4칸 마름모 내부 & 거리 4 (guard 유지)
+      facing: 'W',
+      formation: 'line',
+      troops: 800,
+      aiBehavior: 'guard',
+      aggroRange: 2,
+    });
+    const aiOut = executeSingleEnemyUnitTurn(
+      threatenedGuard.id,
+      [chargedPlayerMage, threatenedGuard],
+      grid,
+      STAGE_1,
+      'classic'
+    );
+    expect(aiOut.units.find((u) => u.id === threatenedGuard.id)?.formation).toBe('skirmish');
+
+    // 사기 0 패주 아군 부대는 지휘권 밖 평원에서 자동 회복하지 못하고, 지휘권 내에서는 수습 회복됨
+    const base = initStageState(STAGE_1, { ...DEFAULT_SETTINGS, difficulty: 'classic' }, [], true);
+    const hq = createBattalion({
+      id: 'q_hq',
+      name: '1사단 직영',
+      commanderId: 'ryudas',
+      faction: 'quauda',
+      divisionId: 'div_r',
+      divisionName: '1사단',
+      isDivisionHQ: true,
+      unitClass: 'infantry',
+      x: 1,
+      y: 10,
+      facing: 'E',
+      troops: 900,
+    });
+    const routedIsolated = createBattalion({
+      id: 'q_iso',
+      name: '고립 패주대',
+      commanderId: 'officer_quauda',
+      faction: 'quauda',
+      divisionId: 'div_r',
+      divisionName: '1사단',
+      divisionLeaderId: 'ryudas',
+      unitClass: 'infantry',
+      x: 8,
+      y: 10, // 거리 7 (지휘권 밖 평원)
+      facing: 'E',
+      troops: 500,
+      morale: 0,
+    });
+    const routedInAura = { ...routedIsolated, id: 'q_aura', x: 2, y: 10 }; // 거리 1 (지휘권 내)
+    const afterRally = startNextPlayerTurn(
+      { ...base, screen: 'battle', units: [hq, routedIsolated, routedInAura] },
+      STAGE_1
+    );
+    expect(afterRally.units.find((u) => u.id === 'q_iso')?.morale).toBe(0);
+    expect(afterRally.units.find((u) => u.id === 'q_aura')?.morale).toBeGreaterThan(0);
+  });
+
+  it('v8: 제2장 병참 폭파 중도 드라마(depotEvents) 및 전술 특무(evaluateTacticalFeat) +1턴 S등급 보정이 정확히 동작한다', () => {
+    let st2 = initStageState(
+      STAGE_2,
+      { ...DEFAULT_SETTINGS, skipCutscene: true, soundEnabled: false },
+      [],
+      true
+    );
+    // 1곳 이미 폭파된 상태에서 2번째 병참기지 타일로 이동해 폭파 유발
+    let depotCoord: { x: number; y: number } | null = null;
+    for (let y = 0; y < STAGE_2.height; y++) {
+      for (let x = 0; x < STAGE_2.width; x++) {
+        if (STAGE_2.grid[y][x] === 'depot') {
+          depotCoord = { x, y };
+          break;
+        }
+      }
+      if (depotCoord) break;
+    }
+    expect(depotCoord).not.toBeNull();
+
+    const raider = st2.units.find((u) => u.id === 's2_q_risina')!;
+    const stagedUnits = st2.units
+      .filter((u) => u.faction === 'quauda' || u.id === 's2_c_hq')
+      .map((u) =>
+        u.id === raider.id
+          ? { ...u, x: depotCoord!.x - 1, y: depotCoord!.y, ap: 18 }
+          : u.x === depotCoord!.x && u.y === depotCoord!.y
+            ? { ...u, x: 0, y: 0 }
+            : u
+      );
+    st2 = { ...st2, screen: 'battle', depotsDestroyed: 1, units: stagedUnits };
+    const moved = movePlayerUnit(st2, STAGE_2, raider.id, depotCoord!);
+    expect(moved.depotDestroyedNow).toBe(true);
+    expect(moved.state.depotsDestroyed).toBe(2);
+    expect(moved.state.triggeredDepotEvents).toContain('s2_depot_2_clue');
+    expect(moved.state.activeDialogue?.some((l) => l.text.includes('바르가스'))).toBe(true);
+
+    // 전술 특무 달성 시 기준 턴 +1(12 -> 13턴)에서도 S등급 판정
+    const noFeatState = {
+      ...moved.state,
+      turn: STAGE_2.parTurns + 1,
+      playerLostCount: 0,
+    };
+    expect(evaluateTacticalFeat(noFeatState, STAGE_2)).toBe(false);
+    expect(computeStageGrade(noFeatState, STAGE_2)).toBe('A');
+
+    const withFeatState = {
+      ...noFeatState,
+      units: noFeatState.units.map((u) =>
+        u.id === 's2_c_hq' ? { ...u, troops: 0 } : u
+      ),
+    };
+    expect(evaluateTacticalFeat(withFeatState, STAGE_2)).toBe(true);
+    expect(computeStageGrade(withFeatState, STAGE_2)).toBe('S');
   });
 });

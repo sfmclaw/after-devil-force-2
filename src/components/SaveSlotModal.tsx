@@ -82,7 +82,12 @@ export const SaveSlotModal: React.FC<SaveSlotModalProps> = ({
                         제{data.stageId}장 〈{data.stageTitle}〉 · {data.turn}턴
                       </div>
                       <div className="save-slot-meta tabular">
-                        {data.difficulty === 'classic' ? '원작 정통' : '전략가 표준'} · {data.savedAt}
+                        {data.difficulty === 'mad_king'
+                          ? '미치광이 왕(극한)'
+                          : data.difficulty === 'classic'
+                            ? '원작 정통'
+                            : '전략가 표준'}{' '}
+                        · {data.savedAt}
                       </div>
                     </>
                   ) : (
