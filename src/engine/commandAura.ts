@@ -30,16 +30,21 @@ export function multiplyMatrix(a: StatMatrix2x3, b: StatMatrix2x3): StatMatrix2x
   };
 }
 
+/** 사단 직영 본대 또는 독립 전문 지휘 부대(패배 조건 분리)인지 판별 */
+export function isCommandSource(u: Battalion): boolean {
+  return u.isDivisionHQ || Boolean(u.hasIndependentAura);
+}
+
 /**
  * 해당 대대가 사단장의 지휘권(직영대대 중심 맨해튼 거리 3칸 마름모) 내에 있는지 판정
- * - 직영대대 본인은 항시 사단 지휘력을 적용받음
+ * - 직영대대·독립 전문 지휘 부대 본인은 항시 사단 지휘력을 적용받음
  * - 사단 직영대대가 괴멸했거나 거리가 4칸 이상이면 지휘권 이탈 (사단 계수 1.0 고정)
  */
 export function findDivisionCommandStatus(
   unit: Battalion,
   allUnits: Battalion[]
 ): { inAura: boolean; hqId: string | null; distance: number | null } {
-  if (unit.isDivisionHQ) {
+  if (isCommandSource(unit)) {
     return { inAura: true, hqId: unit.id, distance: 0 };
   }
 
@@ -48,7 +53,7 @@ export function findDivisionCommandStatus(
       u.troops > 0 &&
       u.faction === unit.faction &&
       u.divisionId === unit.divisionId &&
-      u.isDivisionHQ
+      isCommandSource(u)
   );
 
   if (!hq) {
@@ -72,14 +77,14 @@ export function getCommandAuraTiles(
   width: number,
   height: number
 ): GridCoord[] {
-  const hq = unit.isDivisionHQ
+  const hq = isCommandSource(unit)
     ? unit
     : allUnits.find(
         (u) =>
           u.troops > 0 &&
           u.faction === unit.faction &&
           u.divisionId === unit.divisionId &&
-          u.isDivisionHQ
+          isCommandSource(u)
       );
 
   if (!hq) return [];

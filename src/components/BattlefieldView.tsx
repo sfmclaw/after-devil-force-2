@@ -40,8 +40,8 @@ import type {
 import {
   type CameraState,
   centerCameraOnTile,
+  pickBattlefieldTile,
   renderIsometricBattlefield,
-  screenToGrid,
 } from '../renderer/isometricMap';
 
 interface BattlefieldViewProps {
@@ -631,13 +631,18 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size === 0 && !gestureRef.current.moved) {
       const rect = e.currentTarget.getBoundingClientRect();
-      const coord = screenToGrid(
-        e.clientX - rect.left,
-        e.clientY - rect.top,
-        rect.width,
-        rect.height,
-        { ...cameraRef.current, pitch: cameraPitch }
-      );
+      const coord = pickBattlefieldTile({
+        sx: e.clientX - rect.left,
+        sy: e.clientY - rect.top,
+        canvasWidth: rect.width,
+        canvasHeight: rect.height,
+        camera: { ...cameraRef.current, pitch: cameraPitch },
+        grid: state.grid,
+        units: state.units,
+        mode: state.phase === 'player' ? state.battleSubMode : 'idle',
+        reachableKeys: new Set(reachableTiles.keys()),
+        attackableTiles,
+      });
       handleTileTap(coord);
     }
   };
@@ -752,13 +757,29 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     };
   }, [selectedTile, state.grid, selectedUnit]);
 
-  const readyPlayerUnitsCount = useMemo(
-    () =>
-      state.units.filter(
-        (u) => u.troops > 0 && u.faction === 'quauda' && u.ap >= 5
-      ).length,
-    [state.units]
-  );
+  const isSelectedRouted = Boolean(selectedUnit && selectedUnit.morale <= 0);
+
+  const { unactedPlayerUnitsCount, overwatchPlayerUnitsCount } = useMemo(() => {
+    let unacted = 0;
+    let overwatch = 0;
+    for (const u of state.units) {
+      if (u.troops <= 0 || u.faction !== 'quauda' || u.morale <= 0) continue;
+      if (u.ap === u.maxAp && !u.magicCharged) {
+        unacted += 1;
+      } else if (
+        u.unitClass !== 'mage' &&
+        u.ap < u.maxAp &&
+        u.ap >= getFireApCost(u.unitClass, u.faction) &&
+        u.ammo >= 1
+      ) {
+        overwatch += 1;
+      }
+    }
+    return {
+      unactedPlayerUnitsCount: unacted,
+      overwatchPlayerUnitsCount: overwatch,
+    };
+  }, [state.units]);
 
   // 페이즈·턴·스테이지 전환 시 턴 종료 확인 팝오버 자동 초기화
   useEffect(() => {
@@ -772,13 +793,13 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
     setShowFacingBar(false);
     onSetPendingTarget(null);
     setSelectedTile(null);
-    if (readyPlayerUnitsCount > 0) {
+    if (unactedPlayerUnitsCount > 0) {
       setConfirmEndTurn(true);
     } else {
       setConfirmEndTurn(false);
       onEndPlayerTurn();
     }
-  }, [state.phase, readyPlayerUnitsCount, onSetPendingTarget, onEndPlayerTurn]);
+  }, [state.phase, unactedPlayerUnitsCount, onSetPendingTarget, onEndPlayerTurn]);
 
   const volumeLabel =
     state.settings.bgmVolume < 0.35
@@ -1169,11 +1190,18 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
               aria-label="턴 종료 확인"
             >
               <div className="pending-info">
-                <strong>턴 종료 확인:</strong> 아직 행동 여유(AP 5+)가 남은 아군 대대가{' '}
+                <strong>턴 종료 확인:</strong> 아직 명령을 내리지 않은 아군 대대가{' '}
                 <b className="tabular" style={{ color: '#ffd966' }}>
-                  {readyPlayerUnitsCount}개
+                  {unactedPlayerUnitsCount}개
                 </b>{' '}
-                남아 있습니다. 그대로 적군 페이즈로 넘기시겠습니까?
+                남아 있습니다
+                {overwatchPlayerUnitsCount > 0 && (
+                  <span style={{ color: '#7be8df' }}>
+                    {' '}
+                    (요격 대기 {overwatchPlayerUnitsCount}개 별도)
+                  </span>
+                )}
+                . 그대로 적군 페이즈로 넘기시겠습니까?
               </div>
               <div className="pending-actions">
                 <button
@@ -1386,6 +1414,18 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                     >
                       {cmdAuraStatus?.inAura ? '지휘권 내' : '지휘 이탈'}
                     </span>
+                    {isSelectedRouted && (
+                      <span
+                        className="aura-tag"
+                        style={{
+                          background: 'rgba(196, 46, 56, 0.34)',
+                          border: '1px solid #ff7d85',
+                          color: '#ffd6d9',
+                        }}
+                      >
+                        ⚠ 사기 와해 (후퇴·수습 필요)
+                      </span>
+                    )}
                   </div>
                   <div className="unit-stat-row tabular">
                     <span>
@@ -1505,10 +1545,15 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                       className="cmd-btn"
                       disabled={
                         !isPlayerControllable ||
+                        isSelectedRouted ||
                         selectedUnit.magicCharged ||
                         selectedUnit.ap < MAGIC_CHARGE_AP_COST
                       }
-                      onClick={() => onChargeMagic(selectedUnit.id)}
+                      onClick={() => {
+                        setShowFormationBar(false);
+                        setShowFacingBar(false);
+                        onChargeMagic(selectedUnit.id);
+                      }}
                     >
                       <span>{selectedUnit.magicCharged ? '충전됨' : '마력충전'}</span>
                       <small>AP {MAGIC_CHARGE_AP_COST}</small>
@@ -1518,10 +1563,15 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                       className={`cmd-btn ${state.battleSubMode === 'attack_magic' ? 'active' : ''}`}
                       disabled={
                         !isPlayerControllable ||
+                        isSelectedRouted ||
                         !selectedUnit.magicCharged ||
                         selectedUnit.ap < MAGIC_CAST_AP_COST
                       }
-                      onClick={() => onSetSubMode('attack_magic')}
+                      onClick={() => {
+                        setShowFormationBar(false);
+                        setShowFacingBar(false);
+                        onSetSubMode('attack_magic');
+                      }}
                     >
                       <span>마법포격</span>
                       <small>6칸·AP {MAGIC_CAST_AP_COST}</small>
@@ -1549,6 +1599,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                       className={`cmd-btn ${state.battleSubMode === 'attack_fire' ? 'active' : ''}`}
                       disabled={
                         !isPlayerControllable ||
+                        isSelectedRouted ||
                         selectedUnit.ap < fireAp ||
                         selectedUnit.ammo < 1
                       }
@@ -1566,6 +1617,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                       className={`cmd-btn ${state.battleSubMode === 'attack_volley' ? 'active' : ''}`}
                       disabled={
                         !isPlayerControllable ||
+                        isSelectedRouted ||
                         selectedUnit.ap < volleyAp ||
                         selectedUnit.ammo < 25
                       }
@@ -1589,7 +1641,11 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                     <button
                       id="btn-cmd-melee"
                       className={`cmd-btn ${state.battleSubMode === 'attack_melee' ? 'active' : ''}`}
-                      disabled={!isPlayerControllable || selectedUnit.ap < 5}
+                      disabled={
+                        !isPlayerControllable ||
+                        isSelectedRouted ||
+                        selectedUnit.ap < 5
+                      }
                       onClick={() => {
                         setShowFormationBar(false);
                         setShowFacingBar(false);
@@ -1608,6 +1664,7 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
                     className={`cmd-btn ${state.battleSubMode === 'attack_grenade' ? 'active' : ''}`}
                     disabled={
                       !isPlayerControllable ||
+                      isSelectedRouted ||
                       selectedUnit.grenades <= 0 ||
                       selectedUnit.ap < 6
                     }
@@ -1670,19 +1727,23 @@ export const BattlefieldView: React.FC<BattlefieldViewProps> = ({
 
                 <button
                   id="btn-end-turn"
-                  className="cmd-btn turn-end"
-                  style={{
-                    gridColumn:
-                      selectedUnit.unitClass === 'dragoon' ? 'span 1' : 'span 2',
-                  }}
+                  className={`cmd-btn turn-end ${
+                    selectedUnit.unitClass === 'dragoon'
+                      ? 'span-dragoon'
+                      : selectedUnit.unitClass === 'mage'
+                        ? 'span-mage'
+                        : 'span-standard'
+                  }`}
                   disabled={state.phase !== 'player'}
                   onClick={handleRequestEndTurn}
                 >
                   <span>턴 종료</span>
                   <small>
-                    {readyPlayerUnitsCount > 0
-                      ? `여유 ${readyPlayerUnitsCount}부대 · 적 페이즈`
-                      : '적 페이즈 진행'}
+                    {unactedPlayerUnitsCount > 0
+                      ? `미행동 ${unactedPlayerUnitsCount}부대`
+                      : overwatchPlayerUnitsCount > 0
+                        ? `요격대기 ${overwatchPlayerUnitsCount}부대`
+                        : '적 페이즈 진행'}
                   </small>
                 </button>
               </div>

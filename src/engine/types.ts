@@ -86,6 +86,8 @@ export interface Battalion {
   divisionId: string;
   divisionName: string;
   isDivisionHQ: boolean;
+  /** 사단 직영 패배 조건과 무관하게 자체 지휘권(3칸 오라)을 발휘하는 독립 전문 지휘 부대 여부 */
+  hasIndependentAura?: boolean;
   unitClass: UnitClass;
   x: number;
   y: number;

@@ -112,6 +112,17 @@ export const App: React.FC = () => {
   );
   const [moveAnim, setMoveAnim] = useState<MoveAnimationState | null>(null);
   const [fieldPopups, setFieldPopups] = useState<FieldPopup[]>([]);
+  const [enemyMarching, setEnemyMarching] = useState(false);
+  const enemyCutsceneTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (enemyCutsceneTimerRef.current !== null) {
+        window.clearTimeout(enemyCutsceneTimerRef.current);
+        enemyCutsceneTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // 부팅 시 3D 병사·지형 텍스처·랜드마크·핵심 OVA 배경 사전 디코딩
   useEffect(() => {
@@ -241,7 +252,8 @@ export const App: React.FC = () => {
       state.phase !== 'enemy' ||
       state.activeCutscene ||
       state.activeDialogue ||
-      state.phaseBanner
+      state.phaseBanner ||
+      enemyMarching
     ) {
       return;
     }
@@ -268,10 +280,6 @@ export const App: React.FC = () => {
         movedPath,
       } = stepEnemyAi(prev, curStage);
 
-      if (combat) {
-        soundEngine.playSfx(combat.isOverwatch ? 'overwatch' : combat.actionType);
-      }
-
       if (actedUnitId && movedPath && movedPath.length > 1) {
         triggerMoveAnimation(actedUnitId, movedPath);
       }
@@ -280,6 +288,9 @@ export const App: React.FC = () => {
       }
 
       if (done) {
+        if (combat) {
+          soundEngine.playSfx(combat.isOverwatch ? 'overwatch' : combat.actionType);
+        }
         const nextPlayerState = startNextPlayerTurn(afterStep, curStage);
         const resupplyPopups: Array<{ x: number; y: number; gained: number }> = [];
         for (const nextUnit of nextPlayerState.units) {
@@ -306,6 +317,37 @@ export const App: React.FC = () => {
         return;
       }
 
+      // 적이 이동한 뒤 곧바로 전투 컷씬이 뜨면 기동 경로가 가려지므로 360ms 동안 이동 연출을 먼저 표시
+      if (actedUnitId && movedPath && movedPath.length > 1 && afterStep.activeCutscene) {
+        const pendingCutscene = afterStep.activeCutscene;
+        const pendingDialogue = afterStep.activeDialogue;
+        setEnemyMarching(true);
+        setState({
+          ...afterStep,
+          activeCutscene: null,
+          activeDialogue: null,
+        });
+        if (enemyCutsceneTimerRef.current !== null) {
+          window.clearTimeout(enemyCutsceneTimerRef.current);
+        }
+        enemyCutsceneTimerRef.current = window.setTimeout(() => {
+          enemyCutsceneTimerRef.current = null;
+          if (combat) {
+            soundEngine.playSfx(combat.isOverwatch ? 'overwatch' : combat.actionType);
+          }
+          setEnemyMarching(false);
+          setState((cur) => ({
+            ...cur,
+            activeCutscene: pendingCutscene,
+            activeDialogue: pendingDialogue,
+          }));
+        }, 360);
+        return;
+      }
+
+      if (combat) {
+        soundEngine.playSfx(combat.isOverwatch ? 'overwatch' : combat.actionType);
+      }
       setState(afterStep);
     }, 420);
 
@@ -317,6 +359,7 @@ export const App: React.FC = () => {
     state.activeDialogue,
     state.phaseBanner,
     state.units,
+    enemyMarching,
     triggerMoveAnimation,
     spawnFieldPopup,
   ]);
@@ -325,6 +368,11 @@ export const App: React.FC = () => {
     soundEngine.unlock();
     soundEngine.playSfx('click');
     const targetStage = getStageById(stageId);
+    if (enemyCutsceneTimerRef.current !== null) {
+      window.clearTimeout(enemyCutsceneTimerRef.current);
+      enemyCutsceneTimerRef.current = null;
+    }
+    setEnemyMarching(false);
     setMoveAnim(null);
     setFieldPopups([]);
     setState((prev) =>
@@ -342,6 +390,11 @@ export const App: React.FC = () => {
   const handleLoadSlot = useCallback((slot: SaveSlotData) => {
     soundEngine.unlock();
     soundEngine.playSfx('click');
+    if (enemyCutsceneTimerRef.current !== null) {
+      window.clearTimeout(enemyCutsceneTimerRef.current);
+      enemyCutsceneTimerRef.current = null;
+    }
+    setEnemyMarching(false);
     setMoveAnim(null);
     setFieldPopups([]);
     setState({

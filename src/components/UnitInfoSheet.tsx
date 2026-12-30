@@ -138,7 +138,9 @@ export const UnitInfoSheet: React.FC<UnitInfoSheetProps> = ({
                   {eff.inCommandAura
                     ? unit.isDivisionHQ
                       ? '사단 직영대대 (지휘권 중심)'
-                      : `사단 지휘권 내 (거리 ${eff.commandDistance}칸 · 빨강/노랑 띠)`
+                      : unit.hasIndependentAura
+                        ? '독립 전문 지휘 부대 (항시 적용)'
+                        : `사단 지휘권 내 (거리 ${eff.commandDistance}칸 · 빨강/노랑 띠)`
                     : '사단 지휘권 이탈 (사단 계수 1.0 고정 · 파랑/흰색 띠)'}
                 </span>
               </div>

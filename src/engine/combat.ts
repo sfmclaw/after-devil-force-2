@@ -256,6 +256,10 @@ export function previewCombat(
   } else if (attacker.troops <= 0 || defender.troops <= 0) {
     canExecute = false;
     blockedReason = '이미 괴멸한 부대입니다.';
+  } else if (attacker.morale <= 0) {
+    canExecute = false;
+    blockedReason =
+      '사기가 와해(0)된 부대는 사단 지휘권이나 성채에서 수습하기 전까지 공격할 수 없습니다.';
   } else if (attacker.ap < apCost) {
     canExecute = false;
     blockedReason = `행동력(AP)이 부족합니다 (필요 ${apCost}, 보유 ${attacker.ap}).`;

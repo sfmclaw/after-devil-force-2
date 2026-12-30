@@ -177,6 +177,7 @@ export const STAGE_4: StageDefinition = {
       divisionId: 'q_mage',
       divisionName: '쿼다 마도단',
       isDivisionHQ: false,
+      hasIndependentAura: true,
       unitClass: 'mage',
       x: 1,
       y: 6,

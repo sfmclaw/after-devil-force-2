@@ -174,6 +174,7 @@ export const STAGE_3: StageDefinition = {
       divisionId: 'q_mage',
       divisionName: '쿼다 마도단',
       isDivisionHQ: false,
+      hasIndependentAura: true,
       unitClass: 'mage',
       x: 11,
       y: 4,
@@ -342,6 +343,7 @@ export const STAGE_3: StageDefinition = {
       faction: 'raul',
       divisionId: 'r_mage',
       divisionName: '라울 마법사단',
+      isDivisionHQ: true,
       unitClass: 'mage',
       x: 4,
       y: 5,
@@ -358,6 +360,7 @@ export const STAGE_3: StageDefinition = {
       faction: 'raul',
       divisionId: 'r_mage',
       divisionName: '라울 마법사단',
+      divisionLeaderId: 'enri',
       unitClass: 'mage',
       x: 4,
       y: 9,
@@ -380,7 +383,7 @@ export const STAGE_3: StageDefinition = {
     ),
     line(
       'enri',
-      '강 건너에 게르다 메라르디의 청백색 마력 파장이 느껴지는군요. 11명으로 우리 왕립 마법사단을 농락했던 빚, 오늘 이 빗속에서 깨끗이 정산하겠어요.',
+      '강 건너에 게르다 크루저드의 청백색 마력 파장이 느껴지는군요. 11명으로 우리 왕립 마법사단을 농락했던 빚, 오늘 이 빗속에서 깨끗이 정산하겠어요.',
       { scene: 'bridge', side: 'right' }
     ),
     line(
@@ -456,7 +459,7 @@ export const STAGE_3: StageDefinition = {
       lines: [
         line(
           'enri',
-          '아앗… 마도 결계가 찢어졌어! 게르다 메라르디, 이 원한은 본군 회전에서 반드시 되갚겠어요!',
+          '아앗… 마도 결계가 찢어졌어! 게르다 크루저드, 이 원한은 본군 회전에서 반드시 되갚겠어요!',
           { scene: 'bridge', side: 'right' }
         ),
       ],
@@ -530,7 +533,7 @@ export const STAGE_3: StageDefinition = {
           faction: 'quauda',
           divisionId: 'q_div1',
           divisionName: '쿼다 제1사단',
-          isDivisionHQ: false,
+          isDivisionHQ: true,
           unitClass: 'infantry',
           x: 13,
           y: 3,
@@ -636,7 +639,7 @@ export const STAGE_3: StageDefinition = {
       lines: [
         line(
           'enri',
-          '드디어 마주 섰군요, 게르다 메라르디! 왕립 마도원 수석의 자존심을 걸고 당신의 술식을 깨뜨려 보이겠어요!',
+          '드디어 마주 섰군요, 게르다 크루저드! 왕립 마도원 수석의 자존심을 걸고 당신의 술식을 깨뜨려 보이겠어요!',
           { scene: 'bridge', side: 'right' }
         ),
         line(

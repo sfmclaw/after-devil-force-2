@@ -8,11 +8,13 @@ import {
 } from './combat';
 import { findDivisionCommandStatus, manhattanDistance } from './commandAura';
 import {
+  FACING_CHANGE_AP_COST,
   FORMATION_MODIFIERS,
   getFireApCost,
   getVolleyApCost,
   MAGIC_CAST_AP_COST,
   MAGIC_CHARGE_AP_COST,
+  UNIT_CLASS_SPECS,
 } from './constants';
 import {
   computeReachableTiles,
@@ -24,6 +26,7 @@ import type {
   Battalion,
   CombatResult,
   DifficultyMode,
+  Direction,
   Formation,
   GridCoord,
   MoveNode,
@@ -230,14 +233,38 @@ export function executeSingleEnemyUnitTurn(
       }
     }
 
+    const cardinalDirs: Direction[] = ['N', 'E', 'S', 'W'];
+    const pickBestChargeDirection = (caster: Battalion): Direction | null => {
+      let bestDir: Direction | null = null;
+      let bestScore = -1;
+      for (const dir of cardinalDirs) {
+        const candidate = { ...caster, facing: dir };
+        const inRangeTargets = playerUnits.filter((p) => isInMagicRange(candidate, p));
+        if (inRangeTargets.length === 0) continue;
+        let dirBest = 0;
+        for (const p of inRangeTargets) {
+          const s =
+            p.troops * (p.formation === 'skirmish' ? 0.62 : 1.0) +
+            (p.isDivisionHQ ? 160 : 0) +
+            (dir === caster.facing ? 25 : 0);
+          if (s > dirBest) dirBest = s;
+        }
+        if (dirBest > bestScore) {
+          bestScore = dirBest;
+          bestDir = dir;
+        }
+      }
+      return bestDir;
+    };
+
     // 이미 충전 완료했으나 아군이 사거리 밖으로 이탈한 경우 충전을 해제하고 재조준·추격
     if (unit.magicCharged) {
-      const bestDirNow = getDirectionBetween(unit, nearestPlayer);
-      if (isInMagicRange({ ...unit, facing: bestDirNow }, nearestPlayer) && unit.ap >= 1) {
+      const reaimDir = pickBestChargeDirection(unit);
+      if (reaimDir && unit.ap >= FACING_CHANGE_AP_COST) {
         unit = {
           ...unit,
-          facing: bestDirNow,
-          ap: Math.max(0, unit.ap - 1),
+          facing: reaimDir,
+          ap: Math.max(0, unit.ap - FACING_CHANGE_AP_COST),
           magicCharged: false,
         };
         replaceUnit(unit);
@@ -247,26 +274,25 @@ export function executeSingleEnemyUnitTurn(
       }
     }
 
-    const bestDir = getDirectionBetween(unit, nearestPlayer);
-    const turnedCandidate = { ...unit, facing: bestDir };
-    if (
-      !unit.magicCharged &&
-      isInMagicRange(turnedCandidate, nearestPlayer) &&
-      unit.ap >= MAGIC_CHARGE_AP_COST
-    ) {
-      unit = {
-        ...unit,
-        facing: bestDir,
-        ap: Math.max(0, unit.ap - MAGIC_CHARGE_AP_COST),
-        magicCharged: true,
-        actedThisTurn: true,
-      };
-      replaceUnit(unit);
-      logs.push(`⚠ ${unit.name}이(가) 전방 마법 포격을 위해 마력을 충전합니다!`);
-      return { unitId, units, combats, logs, movedTo: { x: unit.x, y: unit.y } };
+    const bestDir = pickBestChargeDirection(unit);
+    if (!unit.magicCharged && bestDir) {
+      const turnCost = bestDir === unit.facing ? 0 : FACING_CHANGE_AP_COST;
+      const totalChargeCost = turnCost + MAGIC_CHARGE_AP_COST;
+      if (unit.ap >= totalChargeCost) {
+        unit = {
+          ...unit,
+          facing: bestDir,
+          ap: Math.max(0, unit.ap - totalChargeCost),
+          magicCharged: true,
+          actedThisTurn: true,
+        };
+        replaceUnit(unit);
+        logs.push(`⚠ ${unit.name}이(가) 전방 마법 포격을 위해 마력을 충전합니다!`);
+        return { unitId, units, combats, logs, movedTo: { x: unit.x, y: unit.y } };
+      }
     }
 
-    if (!unit.magicCharged && nearestDist > 5) {
+    if (!unit.magicCharged && !bestDir) {
       const moved = moveUnitStepwise(
         unit,
         nearestPlayer,
@@ -282,9 +308,34 @@ export function executeSingleEnemyUnitTurn(
       combats.push(...moved.combats);
       logs.push(...moved.logs);
       if (unit.troops > 0) {
+        const postMoveDir = pickBestChargeDirection(unit);
+        if (postMoveDir && unit.morale > 0) {
+          const turnCost =
+            postMoveDir === unit.facing ? 0 : FACING_CHANGE_AP_COST;
+          const totalChargeCost = turnCost + MAGIC_CHARGE_AP_COST;
+          if (unit.ap >= totalChargeCost) {
+            unit = {
+              ...unit,
+              facing: postMoveDir,
+              ap: Math.max(0, unit.ap - totalChargeCost),
+              magicCharged: true,
+              actedThisTurn: true,
+            };
+            replaceUnit(unit);
+            logs.push(`⚠ ${unit.name}이(가) 기동 후 전방 마법 포격을 위해 마력을 충전합니다!`);
+            return {
+              unitId,
+              units,
+              combats,
+              logs,
+              movedTo: { x: unit.x, y: unit.y },
+              movedPath: moved.movedPath,
+            };
+          }
+        }
         unit = {
           ...unit,
-          facing: getDirectionBetween(unit, nearestPlayer),
+          facing: postMoveDir ?? getDirectionBetween(unit, nearestPlayer),
           actedThisTurn: true,
         };
         replaceUnit(unit);
@@ -659,8 +710,10 @@ function selectTacticalMovePath(
 
   // classic / mad_king에서 이번 턴 적 부대와 인접 교전 위치에 도달 가능한 경우 측·후방 및 비요격 타일을 우선 선택
   if (difficulty !== 'strategist' && engagedTargetUnit) {
-    const minAttackAp =
-      unit.unitClass === 'heavy_infantry' ? 4 : 5;
+    const minAttackAp = Math.min(
+      UNIT_CLASS_SPECS[unit.unitClass].meleeAp,
+      unit.ammo >= 1 ? getFireApCost(unit.unitClass, unit.faction) : 99
+    );
     const overwatchWeight = difficulty === 'mad_king' ? 24 : 14;
     const auraBonus = difficulty === 'mad_king' ? 12 : 8;
 

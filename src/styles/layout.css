@@ -582,6 +582,19 @@
   color: #fff8e3;
 }
 
+/* 병과별 버튼 개수에 맞춘 4열 모바일 그리드 완전 채움 (보병 6+2, 용기병 7+1, 마도병 5+3) */
+.cmd-btn.turn-end.span-standard {
+  grid-column: span 2;
+}
+
+.cmd-btn.turn-end.span-dragoon {
+  grid-column: span 1;
+}
+
+.cmd-btn.turn-end.span-mage {
+  grid-column: span 3;
+}
+
 /* 서브 선택 스트립 (진형 5종 / 방향 4종) */
 .sub-selector-strip {
   display: grid;
@@ -625,6 +638,16 @@
 
   .command-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* 2열 데스크톱 그리드 완전 채움 (보병 6+2=4행, 용기병 7+1=4행, 마도병 5+1=3행) */
+  .cmd-btn.turn-end.span-standard {
+    grid-column: span 2;
+  }
+
+  .cmd-btn.turn-end.span-dragoon,
+  .cmd-btn.turn-end.span-mage {
+    grid-column: span 1;
   }
 }
 

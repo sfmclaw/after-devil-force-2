@@ -8,6 +8,7 @@ import {
 } from '../engine/constants';
 import type {
   Battalion,
+  BattleSubMode,
   CameraPitchMode,
   Direction,
   Faction,
@@ -95,6 +96,177 @@ export function screenToGrid(
   const gx = Math.floor((wx / (tileW / 2) + wy / (tileH / 2)) / 2 + 0.5);
   const gy = Math.floor((wy / (tileH / 2) - wx / (tileW / 2)) / 2 + 0.5);
   return { x: gx, y: gy };
+}
+
+export interface TilePickParams {
+  sx: number;
+  sy: number;
+  canvasWidth: number;
+  canvasHeight: number;
+  camera: CameraState;
+  grid: TerrainType[][];
+  units: Battalion[];
+  mode: BattleSubMode;
+  reachableKeys?: Set<string>;
+  attackableTiles?: GridCoord[];
+}
+
+/**
+ * 2.5D 아이소메트릭 전장 피킹(유닛 상체·상단 배지·하단 명판 및 3D 보급 텐트/성채 지붕 보정)
+ * - 공격 모드에서는 사거리 내 적의 시각 히트박스 전역을 최우선 타겟팅하여 오클릭을 방지합니다.
+ * - 이동 모드에서는 인접 빈 이동 타일 중심 클릭을 침범하지 않는 범위에서 보급 텐트/성채 상부 탭을 보정합니다.
+ */
+export function pickBattlefieldTile(p: TilePickParams): GridCoord {
+  const pitch: CameraPitchMode = p.camera.pitch ?? 'quarter';
+  const ground = screenToGrid(p.sx, p.sy, p.canvasWidth, p.canvasHeight, p.camera);
+  const height = p.grid.length;
+  const width = p.grid[0]?.length ?? 0;
+  if (width === 0 || height === 0) return ground;
+
+  const wxClick = (p.sx - p.canvasWidth / 2 - p.camera.offsetX) / p.camera.zoom;
+  const wyClick = (p.sy - p.canvasHeight / 2 - p.camera.offsetY) / p.camera.zoom;
+
+  const inBounds = (c: GridCoord) =>
+    c.x >= 0 && c.x < width && c.y >= 0 && c.y < height;
+
+  const aliveUnits = p.units
+    .filter((u) => u.troops > 0)
+    .sort((a, b) => b.x + b.y - (a.x + a.y));
+
+  const getUnitCy = (u: Battalion) => {
+    const { wx, wy } = gridToWorld(u.x, u.y, pitch);
+    const lift = getTileElevation(p.grid[u.y]?.[u.x] ?? 'plain').lift;
+    return { wx, cy: wy + lift };
+  };
+
+  const groundKey = `${ground.x},${ground.y}`;
+  const groundUnit = inBounds(ground)
+    ? aliveUnits.find((u) => u.x === ground.x && u.y === ground.y)
+    : undefined;
+
+  // 케이스 A: 공격 타겟 지정 모드
+  if (p.mode.startsWith('attack_')) {
+    const attackSet = new Set(
+      (p.attackableTiles ?? []).map((c) => `${c.x},${c.y}`)
+    );
+    if (
+      inBounds(ground) &&
+      groundUnit &&
+      groundUnit.faction !== 'quauda' &&
+      attackSet.has(groundKey)
+    ) {
+      return ground;
+    }
+    for (const u of aliveUnits) {
+      if (u.faction === 'quauda') continue;
+      if (!attackSet.has(`${u.x},${u.y}`)) continue;
+      const { wx, cy } = getUnitCy(u);
+      if (
+        Math.abs(wxClick - wx) <= 35 &&
+        wyClick >= cy - 45 &&
+        wyClick <= cy + 32
+      ) {
+        return { x: u.x, y: u.y };
+      }
+    }
+    if (inBounds(ground) && groundUnit && groundUnit.faction !== 'quauda') {
+      return ground;
+    }
+    for (const u of aliveUnits) {
+      if (u.faction === 'quauda') continue;
+      const { wx, cy } = getUnitCy(u);
+      if (
+        Math.abs(wxClick - wx) <= 33 &&
+        wyClick >= cy - 43 &&
+        wyClick <= cy + 30
+      ) {
+        return { x: u.x, y: u.y };
+      }
+    }
+    return ground;
+  }
+
+  // 케이스 B: 이동 목적지 지정 모드
+  if (p.mode === 'move') {
+    const reachSet = p.reachableKeys ?? new Set<string>();
+    const occupiedKeys = new Set(aliveUnits.map((u) => `${u.x},${u.y}`));
+
+    const landmarkCoords: GridCoord[] = [];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const t = p.grid[y][x];
+        if (t === 'depot' || t === 'castle') {
+          landmarkCoords.push({ x, y });
+        }
+      }
+    }
+    landmarkCoords.sort((a, b) => b.x + b.y - (a.x + a.y));
+
+    if (inBounds(ground) && reachSet.has(groundKey)) {
+      const groundTerrain = p.grid[ground.y][ground.x];
+      if (groundTerrain !== 'depot' && groundTerrain !== 'castle') {
+        for (const lc of landmarkCoords) {
+          if (lc.x + lc.y <= ground.x + ground.y) continue;
+          const lk = `${lc.x},${lc.y}`;
+          if (!reachSet.has(lk) || occupiedKeys.has(lk)) continue;
+          const { wx, wy } = gridToWorld(lc.x, lc.y, pitch);
+          const cy = wy + getTileElevation(p.grid[lc.y][lc.x]).lift;
+          if (
+            Math.abs(wxClick - wx) <= 26 &&
+            wyClick >= cy - 38 &&
+            wyClick <= cy + 16
+          ) {
+            return lc;
+          }
+        }
+      }
+      return ground;
+    }
+
+    for (const lc of landmarkCoords) {
+      const lk = `${lc.x},${lc.y}`;
+      if (!reachSet.has(lk)) continue;
+      const { wx, wy } = gridToWorld(lc.x, lc.y, pitch);
+      const cy = wy + getTileElevation(p.grid[lc.y][lc.x]).lift;
+      if (
+        Math.abs(wxClick - wx) <= 32 &&
+        wyClick >= cy - 46 &&
+        wyClick <= cy + 22
+      ) {
+        return lc;
+      }
+    }
+    if (inBounds(ground) && groundUnit) {
+      return ground;
+    }
+    for (const u of aliveUnits) {
+      const { wx, cy } = getUnitCy(u);
+      if (
+        Math.abs(wxClick - wx) <= 31 &&
+        wyClick >= cy - 42 &&
+        wyClick <= cy + 29
+      ) {
+        return { x: u.x, y: u.y };
+      }
+    }
+    return ground;
+  }
+
+  // 케이스 C: idle 또는 적군 페이즈
+  if (inBounds(ground) && groundUnit) {
+    return ground;
+  }
+  for (const u of aliveUnits) {
+    const { wx, cy } = getUnitCy(u);
+    if (
+      Math.abs(wxClick - wx) <= 31 &&
+      wyClick >= cy - 42 &&
+      wyClick <= cy + 29
+    ) {
+      return { x: u.x, y: u.y };
+    }
+  }
+  return ground;
 }
 
 export function centerCameraOnTile(

@@ -179,7 +179,10 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
                     const first = CHARACTER_ORDER.map((id) => CHARACTERS[id]).find(
                       (c) => c && (f.id === 'all' || c.faction === f.id)
                     );
-                    if (first) setSelectedId(first.id);
+                    if (first) {
+                      setSelectedId(first.id);
+                      setShowEpilogueNote(false);
+                    }
                   }}
                 >
                   {f.label}
@@ -260,7 +263,10 @@ export const CodexModal: React.FC<CodexModalProps> = ({ onClose }) => {
                     id={`btn-codex-char-${ch.id}`}
                     className={`codex-thumb-card ${isSel ? 'selected' : ''}`}
                     style={{ borderColor: isSel ? 'var(--brass-bright)' : fm.primaryColor }}
-                    onClick={() => setSelectedId(ch.id)}
+                    onClick={() => {
+                      setSelectedId(ch.id);
+                      setShowEpilogueNote(false);
+                    }}
                   >
                     <img src={getPortraitUrl(ch.id)} alt={ch.name} />
                     <span>{ch.name.split(' ')[0]}</span>

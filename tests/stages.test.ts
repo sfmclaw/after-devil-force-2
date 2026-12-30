@@ -354,4 +354,37 @@ describe('5스테이지 캠페인 데이터 무결성, 스토리·에셋 검증 
       expect(picked).toEqual({ x: 5, y: 4 });
     }
   });
+
+  it('v9: 네임드 20인 전원이 epilogue를 보유하며 전 스테이지 대사에 구 명칭 오기(게르다 메라르디)가 존재하지 않는다', () => {
+    const genericIds = new Set(['officer_quauda', 'officer_raul', 'officer_cornell']);
+    const namedCharacters = Object.values(CHARACTERS).filter(
+      (c) => !genericIds.has(c.id)
+    );
+    expect(namedCharacters.length).toBe(20);
+    for (const ch of namedCharacters) {
+      expect(
+        ch.epilogue?.trim().length ?? 0,
+        `Missing epilogue for named character ${ch.id}`
+      ).toBeGreaterThan(15);
+    }
+
+    for (const stage of CAMPAIGN_STAGES) {
+      const allLines = [
+        ...stage.openingDialogue,
+        ...stage.victoryDialogue,
+        ...stage.defeatDialogue,
+        ...stage.reinforcements.flatMap((r) => r.lines),
+        ...(stage.turnEvents ?? []).flatMap((t) => t.lines),
+        ...(stage.unitDefeatEvents ?? []).flatMap((u) => u.lines),
+        ...(stage.depotEvents ?? []).flatMap((d) => d.lines),
+        ...stage.specialEncounters.flatMap((e) => e.lines),
+      ];
+      for (const ln of allLines) {
+        expect(
+          ln.text.includes('게르다 메라르디'),
+          `Outdated surname in Stage ${stage.id}: ${ln.text}`
+        ).toBe(false);
+      }
+    }
+  });
 });

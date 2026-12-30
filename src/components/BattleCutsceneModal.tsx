@@ -39,7 +39,25 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
   onFinish,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const openedAtRef = useRef<number>(performance.now());
   const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    openedAtRef.current = performance.now();
+  }, [combat]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (performance.now() - openedAtRef.current < 120) return;
+      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        onFinish();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onFinish]);
 
   useEffect(() => {
     const renderer = new BattleCutsceneRenderer(combat);
@@ -358,7 +376,12 @@ export const BattleCutsceneModal: React.FC<BattleCutsceneModalProps> = ({
             <button className="icon-btn" onClick={onToggleSpeed}>
               {speed}× 배속
             </button>
-            <button id="btn-skip-cutscene" className="icon-btn" onClick={onFinish}>
+            <button
+              id="btn-skip-cutscene"
+              className="icon-btn"
+              title="전투 연출 건너뛰기 (Space / Esc)"
+              onClick={onFinish}
+            >
               스킵 ⏭
             </button>
           </div>

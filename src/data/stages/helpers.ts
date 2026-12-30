@@ -41,6 +41,7 @@ export interface CreateBattalionParams {
   divisionName: string;
   divisionLeaderId?: string;
   isDivisionHQ?: boolean;
+  hasIndependentAura?: boolean;
   unitClass: UnitClass;
   x: number;
   y: number;
@@ -92,6 +93,7 @@ export function createBattalion(p: CreateBattalionParams): Battalion {
     divisionId: p.divisionId,
     divisionName: p.divisionName,
     isDivisionHQ: p.isDivisionHQ ?? false,
+    hasIndependentAura: p.hasIndependentAura ?? false,
     unitClass: p.unitClass,
     x: p.x,
     y: p.y,

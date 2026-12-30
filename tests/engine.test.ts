@@ -4,6 +4,8 @@ import { createBattalion, parseTerrainGrid } from '../src/data/stages/helpers';
 import { STAGE_1 } from '../src/data/stages/stage1';
 import { STAGE_2 } from '../src/data/stages/stage2';
 import { STAGE_3 } from '../src/data/stages/stage3';
+import { STAGE_4 } from '../src/data/stages/stage4';
+import { STAGE_5 } from '../src/data/stages/stage5';
 import {
   executeSingleEnemyUnitTurn,
   selectNextEnemyActor,
@@ -32,6 +34,7 @@ import {
   DEFAULT_SETTINGS,
   deleteSaveSlot,
   evaluateTacticalFeat,
+  evaluateVictoryDefeat,
   findFreeSpawnCoord,
   initStageState,
   loadSavedSettings,
@@ -45,6 +48,11 @@ import {
   undoLastPlayerMove,
 } from '../src/engine/gameReducer';
 import { computeReachableTiles } from '../src/engine/pathfinding';
+import {
+  centerCameraOnTile,
+  gridToWorld,
+  pickBattlefieldTile,
+} from '../src/renderer/isometricMap';
 
 describe('원작 핵심 전술 규칙 및 고도화 엔진 검증', () => {
   it('사단 지휘권(맨해튼 3칸 마름모) 및 2×3 고정계수 행렬 곱산 정확성', () => {
@@ -1169,5 +1177,308 @@ describe('원작 핵심 전술 규칙 및 고도화 엔진 검증', () => {
     };
     expect(evaluateTacticalFeat(withFeatState, STAGE_2)).toBe(true);
     expect(computeStageGrade(withFeatState, STAGE_2)).toBe('S');
+  });
+
+  it('v9: pickBattlefieldTile은 공격 모드 적 상/하단 명판과 이동 모드 보급 텐트 지붕 클릭을 정확히 보정한다', () => {
+    const grid = parseTerrainGrid([
+      '.....',
+      '.....',
+      '..D..',
+      '.....',
+      '.....',
+    ]);
+    const ally = createBattalion({
+      id: 'p1',
+      name: '리시너 용기병',
+      commanderId: 'risina',
+      faction: 'quauda',
+      divisionId: 'qd',
+      divisionName: '용기병',
+      unitClass: 'dragoon',
+      x: 1,
+      y: 2,
+      facing: 'E',
+      troops: 900,
+    });
+    const enemy = createBattalion({
+      id: 'e1',
+      name: '코넬 수비보병',
+      commanderId: 'officer_cornell',
+      faction: 'cornell',
+      divisionId: 'c1',
+      divisionName: '코넬',
+      unitClass: 'infantry',
+      x: 2,
+      y: 1,
+      facing: 'W',
+      troops: 740,
+    });
+    const zoom = 1.0;
+    const cam = centerCameraOnTile(2, 2, zoom, 'quarter');
+    const canvasW = 1280;
+    const canvasH = 800;
+    const worldToScreen = (wx: number, wy: number) => ({
+      sx: wx * zoom + canvasW / 2 + cam.offsetX,
+      sy: wy * zoom + canvasH / 2 + cam.offsetY,
+    });
+
+    // 적 유닛(2,1)의 상단 병력 캡슐(dy = -36) 및 하단 INFANTRY 명판(dy = +22) 클릭 시 인접 빈 타일이 아닌 (2,1) 반환
+    const enemyPos = gridToWorld(2, 1, 'quarter');
+    const capPt = worldToScreen(enemyPos.wx, enemyPos.wy - 36);
+    const badgePt = worldToScreen(enemyPos.wx, enemyPos.wy + 22);
+    expect(
+      pickBattlefieldTile({
+        sx: capPt.sx,
+        sy: capPt.sy,
+        canvasWidth: canvasW,
+        canvasHeight: canvasH,
+        camera: cam,
+        grid,
+        units: [ally, enemy],
+        mode: 'attack_grenade',
+        attackableTiles: [{ x: 2, y: 1 }],
+      })
+    ).toEqual({ x: 2, y: 1 });
+    expect(
+      pickBattlefieldTile({
+        sx: badgePt.sx,
+        sy: badgePt.sy,
+        canvasWidth: canvasW,
+        canvasHeight: canvasH,
+        camera: cam,
+        grid,
+        units: [ally, enemy],
+        mode: 'attack_grenade',
+        attackableTiles: [{ x: 2, y: 1 }],
+      })
+    ).toEqual({ x: 2, y: 1 });
+
+    // 이동 모드에서 보급 텐트(2,2) 지붕 상부(dy = -34) 클릭 시 (2,2) 반환
+    const depotPos = gridToWorld(2, 2, 'quarter');
+    const roofPt = worldToScreen(depotPos.wx, depotPos.wy - 34);
+    expect(
+      pickBattlefieldTile({
+        sx: roofPt.sx,
+        sy: roofPt.sy,
+        canvasWidth: canvasW,
+        canvasHeight: canvasH,
+        camera: cam,
+        grid,
+        units: [ally],
+        mode: 'move',
+        reachableKeys: new Set(['2,2', '1,1', '2,1', '1,2']),
+      })
+    ).toEqual({ x: 2, y: 2 });
+
+    // 인접 빈 이동 타일(2,1)의 정중앙 클릭은 텐트에 가로채이지 않고 (2,1)을 그대로 반환
+    const adjPt = worldToScreen(enemyPos.wx, enemyPos.wy);
+    expect(
+      pickBattlefieldTile({
+        sx: adjPt.sx,
+        sy: adjPt.sy,
+        canvasWidth: canvasW,
+        canvasHeight: canvasH,
+        camera: cam,
+        grid,
+        units: [ally],
+        mode: 'move',
+        reachableKeys: new Set(['2,2', '2,1']),
+      })
+    ).toEqual({ x: 2, y: 1 });
+  });
+
+  it('v9: 독립 지휘권(게르다 3·4·5장)과 증원 사단장·엔리·세르주가 지휘권 내로 적용되고 게르다 단독 괴멸 시 즉패하지 않는다', () => {
+    // 제3장 게르다·엔리·세르주
+    const st3 = initStageState(STAGE_3, DEFAULT_SETTINGS, [], true);
+    const s3Gerda = st3.units.find((u) => u.id === 's3_q_gerda')!;
+    const s3Enri = st3.units.find((u) => u.id === 's3_r_mage1')!;
+    const s3Serge = st3.units.find((u) => u.id === 's3_r_mage2')!;
+    expect(findDivisionCommandStatus(s3Gerda, st3.units).inAura).toBe(true);
+    expect(
+      calculateEffectiveStats(s3Gerda, st3.units, st3.grid).divisionMatrix.magicAtk
+    ).toBeCloseTo(1.34, 2);
+    expect(findDivisionCommandStatus(s3Enri, st3.units).inAura).toBe(true);
+    expect(
+      calculateEffectiveStats(s3Enri, st3.units, st3.grid).divisionMatrix.magicAtk
+    ).toBeCloseTo(1.28, 2);
+    expect(s3Serge.divisionStats.magicAtk).toBeCloseTo(1.28, 2);
+    // 세르주는 엔리(4,5)와 맨해튼 4칸(4,9)이므로 1칸 접근(4,8) 시 엔리 지휘권 내 편입
+    expect(
+      findDivisionCommandStatus({ ...s3Serge, y: 8 }, st3.units).inAura
+    ).toBe(true);
+
+    // 게르다 단독 괴멸 시 protectAllDivisionHQ가 켜진 제3장에서 즉시 패배하지 않아야 함
+    const gerdaFallenSt3 = {
+      ...st3,
+      playerLostCount: 1,
+      units: st3.units.map((u) =>
+        u.id === 's3_q_gerda' ? { ...u, troops: 0 } : u
+      ),
+    };
+    expect(evaluateVictoryDefeat(gerdaFallenSt3, STAGE_3).status).toBe('ongoing');
+
+    // 제3장 7턴 증원 류더스 HQ 확인
+    const ryudasReinf = STAGE_3.reinforcements
+      .flatMap((r) => r.units)
+      .find((u) => u.id === 's3_q_ryudas_reinf')!;
+    expect(ryudasReinf.isDivisionHQ).toBe(true);
+    expect(findDivisionCommandStatus(ryudasReinf, [ryudasReinf]).inAura).toBe(true);
+
+    // 제4장 게르다
+    const st4 = initStageState(STAGE_4, DEFAULT_SETTINGS, [], true);
+    const s4Gerda = st4.units.find((u) => u.id === 's4_q_gerda')!;
+    expect(findDivisionCommandStatus(s4Gerda, st4.units).inAura).toBe(true);
+
+    // 제5장 게르다 및 4턴 증원 리시너·라듀스
+    const st5 = initStageState(STAGE_5, DEFAULT_SETTINGS, [], true);
+    const s5Gerda = st5.units.find((u) => u.id === 's5_q_gerda')!;
+    expect(findDivisionCommandStatus(s5Gerda, st5.units).inAura).toBe(true);
+    const s5ReinfUnits = STAGE_5.reinforcements.flatMap((r) => r.units);
+    for (const id of ['s5_q_risina_reinf', 's5_q_radus_reinf']) {
+      const u = s5ReinfUnits.find((x) => x.id === id)!;
+      expect(u.isDivisionHQ).toBe(true);
+      expect(findDivisionCommandStatus(u, s5ReinfUnits).inAura).toBe(true);
+    }
+  });
+
+  it('v9: 사기 0(와해) 아군 부대는 능동 공격 및 마력 충전이 모두 차단된다', () => {
+    const grid = parseTerrainGrid(['...', '...', '...']);
+    const routedInf = createBattalion({
+      id: 'q_routed',
+      name: '와해 보병',
+      commanderId: 'ryudas',
+      faction: 'quauda',
+      divisionId: 'q1',
+      divisionName: '1사단',
+      unitClass: 'infantry',
+      x: 0,
+      y: 1,
+      facing: 'E',
+      troops: 600,
+      morale: 0,
+    });
+    const enemy = createBattalion({
+      id: 'e_tgt',
+      name: '적 보병',
+      commanderId: 'officer_raul',
+      faction: 'raul',
+      divisionId: 'r1',
+      divisionName: '라울',
+      unitClass: 'infantry',
+      x: 1,
+      y: 1,
+      facing: 'W',
+      troops: 800,
+    });
+    for (const act of ['fire', 'volley', 'melee'] as const) {
+      const prev = previewCombat(routedInf, enemy, act, [routedInf, enemy], grid);
+      expect(prev.canExecute).toBe(false);
+      expect(prev.blockedReason).toContain('와해');
+    }
+
+    const routedMage = createBattalion({
+      id: 'q_routed_mage',
+      name: '와해 마도단',
+      commanderId: 'gerda',
+      faction: 'quauda',
+      divisionId: 'qm',
+      divisionName: '마도단',
+      hasIndependentAura: true,
+      unitClass: 'mage',
+      x: 0,
+      y: 0,
+      facing: 'E',
+      troops: 30,
+      morale: 0,
+    });
+    const base = initStageState(STAGE_1, DEFAULT_SETTINGS, [], true);
+    const afterCharge = chargePlayerMagic(
+      { ...base, screen: 'battle', units: [routedMage] },
+      routedMage.id
+    );
+    expect(afterCharge.units[0].magicCharged).toBe(false);
+  });
+
+  it('v9: 적 중보병 minAttackAp 보정 및 적 마도병 4방향 회전(AP1)+충전(AP8)과 이동 후 즉시 충전이 정확히 작동한다', () => {
+    const grid = parseTerrainGrid(Array.from({ length: 8 }, () => 'R'.repeat(10)));
+
+    // 1) 적 중보병이 2칸 이동 후 잔여 AP 5가 남아 즉시 백병전/사격을 실행하는지 확인 (도로 1AP×2=2AP, 잔여 8AP >= 5)
+    const enemyHvy = createBattalion({
+      id: 'e_hvy_ap',
+      name: '적 중보병',
+      commanderId: 'byle',
+      faction: 'raul',
+      divisionId: 'r1',
+      divisionName: '라울',
+      unitClass: 'heavy_infantry',
+      x: 4,
+      y: 3,
+      facing: 'W',
+      troops: 900,
+    });
+    const playerTarget = createBattalion({
+      id: 'p_hvy_tgt',
+      name: '쿼다 보병',
+      commanderId: 'krebs',
+      faction: 'quauda',
+      divisionId: 'q4',
+      divisionName: '4사단',
+      isDivisionHQ: true,
+      unitClass: 'infantry',
+      x: 1,
+      y: 3,
+      facing: 'E',
+      troops: 800,
+    });
+    const hvyRes = executeSingleEnemyUnitTurn(
+      enemyHvy.id,
+      [enemyHvy, playerTarget],
+      grid,
+      STAGE_1,
+      'classic'
+    );
+    expect(hvyRes.combats.length).toBeGreaterThanOrEqual(1);
+
+    // 2) 적 마도병이 반대 방향(동쪽)에 표적이 있을 때 회전 AP(1) + 충전 AP(8) = 9AP를 정확히 차감하고 충전
+    const mageBehind = createBattalion({
+      id: 'e_mage_4d',
+      name: '적 마도병',
+      commanderId: 'enri',
+      faction: 'raul',
+      divisionId: 'rm',
+      divisionName: '라울 마도',
+      isDivisionHQ: true,
+      unitClass: 'mage',
+      x: 3,
+      y: 4,
+      facing: 'W',
+      troops: 30,
+    });
+    const playerBehind = { ...playerTarget, x: 7, y: 4 };
+    const mageRes1 = executeSingleEnemyUnitTurn(
+      mageBehind.id,
+      [mageBehind, playerBehind],
+      grid,
+      STAGE_1,
+      'classic'
+    );
+    const afterM1 = mageRes1.units.find((u) => u.id === mageBehind.id)!;
+    expect(afterM1.facing).toBe('E');
+    expect(afterM1.magicCharged).toBe(true);
+    expect(afterM1.ap).toBe(1); // 10 - (1 회전 + 8 충전)
+
+    // 3) 적 마도병이 도로 위 1칸 이동(1AP) 후 사거리 진입 시 같은 턴에 충전(8AP)까지 연계 수행
+    const mageAdvance = { ...mageBehind, id: 'e_mage_adv', x: 1, y: 4, facing: 'E' as const };
+    const playerFar = { ...playerTarget, x: 8, y: 4 }; // 거리 7 (1칸 동진 시 거리 6 -> 정면 사거리 진입!)
+    const mageRes2 = executeSingleEnemyUnitTurn(
+      mageAdvance.id,
+      [mageAdvance, playerFar],
+      grid,
+      STAGE_1,
+      'classic'
+    );
+    const afterM2 = mageRes2.units.find((u) => u.id === mageAdvance.id)!;
+    expect(afterM2.x).toBeGreaterThanOrEqual(2);
+    expect(afterM2.magicCharged).toBe(true);
   });
 });

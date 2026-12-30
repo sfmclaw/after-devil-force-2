@@ -761,6 +761,7 @@ export function chargePlayerMagic(state: GameState, unitId: string): GameState {
     !unit ||
     unit.faction !== 'quauda' ||
     unit.unitClass !== 'mage' ||
+    unit.morale <= 0 ||
     unit.magicCharged ||
     unit.ap < MAGIC_CHARGE_AP_COST
   ) {
